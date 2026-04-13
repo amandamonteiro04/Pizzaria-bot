@@ -1,0 +1,451 @@
+import { useState, useEffect, useCallback } from "react";
+import "./index.css";
+
+type OrderItem = {
+  name: string;
+  quantity: number;
+  unitPrice: number;
+  modifications?: string[];
+  notes?: string;
+};
+
+type Order = {
+  id: number;
+  sessionId: string;
+  customerName: string | null;
+  customerPhone: string | null;
+  address: string | null;
+  items: OrderItem[];
+  subtotal: number;
+  deliveryFee: number;
+  total: number;
+  paymentMethod: string | null;
+  status: string;
+  notes: string | null;
+  createdAt: string | null;
+  printedAt: string | null;
+};
+
+type Stats = {
+  today: {
+    totalOrders: number;
+    confirmedOrders: number;
+    totalRevenue: number;
+    totalRevenueText: string;
+  };
+  allTime: {
+    totalOrders: number;
+  };
+};
+
+const STATUS_LABELS: Record<string, string> = {
+  pending: "Pendente",
+  confirmed: "Confirmado",
+  preparing: "Preparando",
+  delivering: "Saiu para entrega",
+  done: "Entregue",
+  cancelled: "Cancelado",
+};
+
+const STATUS_COLORS: Record<string, string> = {
+  pending: "bg-yellow-100 text-yellow-800 border-yellow-300",
+  confirmed: "bg-blue-100 text-blue-800 border-blue-300",
+  preparing: "bg-purple-100 text-purple-800 border-purple-300",
+  delivering: "bg-orange-100 text-orange-800 border-orange-300",
+  done: "bg-green-100 text-green-800 border-green-300",
+  cancelled: "bg-red-100 text-red-800 border-red-300",
+};
+
+const PAYMENT_ICONS: Record<string, string> = {
+  dinheiro: "💵",
+  pix: "📱",
+  cartão: "💳",
+  debito: "💳",
+  credito: "💳",
+};
+
+function formatCurrency(cents: number): string {
+  return `R$ ${(cents / 100).toFixed(2).replace(".", ",")}`;
+}
+
+function formatTime(dateStr: string | null): string {
+  if (!dateStr) return "--";
+  const d = new Date(dateStr);
+  return d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+}
+
+function formatDateTime(dateStr: string | null): string {
+  if (!dateStr) return "--";
+  const d = new Date(dateStr);
+  return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+
+const BASE = "/api";
+
+async function fetchOrders(): Promise<Order[]> {
+  const res = await fetch(`${BASE}/dashboard/orders`);
+  if (!res.ok) return [];
+  const data = await res.json() as { orders: Order[] };
+  return data.orders ?? [];
+}
+
+async function fetchStats(): Promise<Stats | null> {
+  const res = await fetch(`${BASE}/dashboard/stats`);
+  if (!res.ok) return null;
+  return res.json() as Promise<Stats>;
+}
+
+async function updateOrderStatus(id: number, status: string): Promise<void> {
+  await fetch(`${BASE}/dashboard/orders/${id}/status`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status }),
+  });
+}
+
+async function printOrder(id: number): Promise<{ success: boolean; message: string; receiptText: string }> {
+  const res = await fetch(`${BASE}/whatsapp/orders/${id}/print`, { method: "POST" });
+  return res.json() as Promise<{ success: boolean; message: string; receiptText: string }>;
+}
+
+function OrderCard({ order, onStatusChange, onPrint }: { order: Order; onStatusChange: (id: number, status: string) => void; onPrint: (id: number) => void }) {
+  const [expanded, setExpanded] = useState(false);
+
+  const paymentKey = order.paymentMethod?.toLowerCase() ?? "";
+  const paymentIcon = Object.entries(PAYMENT_ICONS).find(([k]) => paymentKey.includes(k))?.[1] ?? "💰";
+
+  return (
+    <div className="bg-white rounded-xl border border-orange-100 shadow-sm overflow-hidden">
+      <div
+        className="flex items-center justify-between px-4 py-3 cursor-pointer hover:bg-orange-50 transition-colors"
+        onClick={() => setExpanded(!expanded)}
+      >
+        <div className="flex items-center gap-3">
+          <div className="bg-orange-500 text-white font-bold rounded-lg w-10 h-10 flex items-center justify-center text-sm">
+            #{order.id}
+          </div>
+          <div>
+            <div className="font-semibold text-gray-900">{order.customerName ?? "Cliente"}</div>
+            <div className="text-xs text-gray-500">{formatTime(order.createdAt)} · {order.customerPhone}</div>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-bold text-gray-900">{formatCurrency(order.total)}</span>
+          <span className={`text-xs px-2 py-1 rounded-full border font-medium ${STATUS_COLORS[order.status] ?? "bg-gray-100 text-gray-600"}`}>
+            {STATUS_LABELS[order.status] ?? order.status}
+          </span>
+          <span className="text-gray-400">{expanded ? "▲" : "▼"}</span>
+        </div>
+      </div>
+
+      {expanded && (
+        <div className="border-t border-orange-100 px-4 py-3 space-y-3">
+          <div className="text-sm text-gray-600">
+            <span className="font-medium">Endereço:</span> {order.address ?? "Não informado"}
+          </div>
+
+          <div>
+            <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Itens</div>
+            <div className="space-y-1">
+              {(order.items ?? []).map((item, i) => (
+                <div key={i} className="text-sm">
+                  <span className="font-medium text-orange-600">{item.quantity}x</span> {item.name}
+                  <span className="text-gray-500 ml-2">{formatCurrency(item.unitPrice * item.quantity)}</span>
+                  {item.modifications && item.modifications.length > 0 && (
+                    <div className="text-xs text-gray-400 ml-4">
+                      {item.modifications.map((m, j) => <span key={j} className="mr-1">• {m}</span>)}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="text-sm space-y-1">
+            <div className="flex justify-between text-gray-600">
+              <span>Subtotal</span><span>{formatCurrency(order.subtotal)}</span>
+            </div>
+            <div className="flex justify-between text-gray-600">
+              <span>Taxa de entrega</span><span>{formatCurrency(order.deliveryFee)}</span>
+            </div>
+            <div className="flex justify-between font-bold text-gray-900 text-base border-t border-orange-100 pt-1 mt-1">
+              <span>Total</span><span>{formatCurrency(order.total)}</span>
+            </div>
+          </div>
+
+          <div className="text-sm text-gray-600">
+            <span className="font-medium">Pagamento:</span> {paymentIcon} {order.paymentMethod ?? "Não informado"}
+          </div>
+
+          <div className="flex flex-wrap gap-2 pt-1">
+            <div className="flex gap-1 flex-wrap">
+              {Object.entries(STATUS_LABELS).filter(([k]) => k !== order.status && k !== "cancelled").map(([k, v]) => (
+                <button
+                  key={k}
+                  onClick={() => onStatusChange(order.id, k)}
+                  className="text-xs px-2 py-1 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors"
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={() => onPrint(order.id)}
+              className="text-xs px-3 py-1 rounded-lg bg-orange-500 text-white font-medium hover:bg-orange-600 transition-colors"
+            >
+              Reimprimir
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function App() {
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<"all" | "active">("active");
+  const [printMsg, setPrintMsg] = useState<string | null>(null);
+  const [receiptModal, setReceiptModal] = useState<{ id: number; text: string } | null>(null);
+  const [simPhone, setSimPhone] = useState("5511999998888");
+  const [simMsg, setSimMsg] = useState("");
+  const [simReply, setSimReply] = useState<string | null>(null);
+  const [simLoading, setSimLoading] = useState(false);
+  const [activeSection, setActiveSection] = useState<"orders" | "simulator">("orders");
+
+  const load = useCallback(async () => {
+    const [o, s] = await Promise.all([fetchOrders(), fetchStats()]);
+    setOrders(o);
+    setStats(s);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    load();
+    const interval = setInterval(load, 10000);
+    return () => clearInterval(interval);
+  }, [load]);
+
+  const handleStatusChange = async (id: number, status: string) => {
+    await updateOrderStatus(id, status);
+    await load();
+  };
+
+  const handlePrint = async (id: number) => {
+    const result = await printOrder(id);
+    setPrintMsg(result.message);
+    setReceiptModal({ id, text: result.receiptText });
+    setTimeout(() => setPrintMsg(null), 5000);
+  };
+
+  const handleSimulate = async () => {
+    if (!simMsg.trim()) return;
+    setSimLoading(true);
+    setSimReply(null);
+    try {
+      const res = await fetch("/api/whatsapp/webhook", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: simPhone, message: simMsg }),
+      });
+      const data = await res.json() as { reply: string };
+      setSimReply(data.reply);
+      setSimMsg("");
+      await load();
+    } finally {
+      setSimLoading(false);
+    }
+  };
+
+  const activeOrders = orders.filter(o => !["done", "cancelled"].includes(o.status));
+  const displayOrders = activeTab === "active" ? activeOrders : orders;
+
+  return (
+    <div className="min-h-screen bg-orange-50">
+      <header className="bg-white border-b border-orange-200 sticky top-0 z-10 shadow-sm">
+        <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="w-9 h-9 bg-orange-500 rounded-xl flex items-center justify-center text-white text-xl">🍔</div>
+            <div>
+              <div className="font-bold text-gray-900 text-lg leading-none">Delivery Express</div>
+              <div className="text-xs text-gray-500">Painel de Pedidos</div>
+            </div>
+          </div>
+          {stats && (
+            <div className="flex gap-4 text-right">
+              <div>
+                <div className="text-xs text-gray-500">Hoje</div>
+                <div className="font-bold text-orange-600">{stats.today.totalOrders} pedidos</div>
+              </div>
+              <div>
+                <div className="text-xs text-gray-500">Receita</div>
+                <div className="font-bold text-green-600">{stats.today.totalRevenueText}</div>
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="max-w-4xl mx-auto px-4 pb-0 flex gap-1">
+          <button
+            onClick={() => setActiveSection("orders")}
+            className={`px-4 py-2 text-sm font-medium rounded-t-lg border-b-2 transition-colors ${activeSection === "orders" ? "border-orange-500 text-orange-600" : "border-transparent text-gray-500 hover:text-gray-700"}`}
+          >
+            Pedidos
+          </button>
+          <button
+            onClick={() => setActiveSection("simulator")}
+            className={`px-4 py-2 text-sm font-medium rounded-t-lg border-b-2 transition-colors ${activeSection === "simulator" ? "border-orange-500 text-orange-600" : "border-transparent text-gray-500 hover:text-gray-700"}`}
+          >
+            Simulador WhatsApp
+          </button>
+        </div>
+      </header>
+
+      <main className="max-w-4xl mx-auto px-4 py-6">
+        {printMsg && (
+          <div className="mb-4 p-3 bg-green-100 text-green-800 rounded-lg border border-green-300 text-sm font-medium">
+            {printMsg}
+          </div>
+        )}
+
+        {receiptModal && (
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setReceiptModal(null)}>
+            <div className="bg-white rounded-xl shadow-2xl max-w-sm w-full p-6" onClick={e => e.stopPropagation()}>
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="font-bold text-gray-900">Comprovante Pedido #{receiptModal.id}</h3>
+                <button onClick={() => setReceiptModal(null)} className="text-gray-400 hover:text-gray-600 text-xl">×</button>
+              </div>
+              <pre className="bg-gray-900 text-green-400 text-xs p-4 rounded-lg overflow-auto max-h-96 font-mono whitespace-pre-wrap">{receiptModal.text}</pre>
+            </div>
+          </div>
+        )}
+
+        {activeSection === "orders" && (
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex bg-white rounded-xl border border-orange-200 overflow-hidden shadow-sm">
+                <button
+                  onClick={() => setActiveTab("active")}
+                  className={`px-4 py-2 text-sm font-medium transition-colors ${activeTab === "active" ? "bg-orange-500 text-white" : "text-gray-600 hover:bg-orange-50"}`}
+                >
+                  Ativos ({activeOrders.length})
+                </button>
+                <button
+                  onClick={() => setActiveTab("all")}
+                  className={`px-4 py-2 text-sm font-medium transition-colors ${activeTab === "all" ? "bg-orange-500 text-white" : "text-gray-600 hover:bg-orange-50"}`}
+                >
+                  Todos ({orders.length})
+                </button>
+              </div>
+              <button
+                onClick={load}
+                className="p-2 rounded-xl bg-white border border-orange-200 text-gray-600 hover:bg-orange-50 transition-colors shadow-sm"
+                title="Atualizar"
+              >
+                🔄
+              </button>
+            </div>
+
+            {loading ? (
+              <div className="text-center py-16 text-gray-400">Carregando pedidos...</div>
+            ) : displayOrders.length === 0 ? (
+              <div className="text-center py-16 text-gray-400">
+                <div className="text-5xl mb-3">📋</div>
+                <div className="font-medium text-gray-500">Nenhum pedido encontrado</div>
+                <div className="text-sm mt-1">Os pedidos do WhatsApp aparecem aqui automaticamente</div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {displayOrders.map(order => (
+                  <OrderCard
+                    key={order.id}
+                    order={order}
+                    onStatusChange={handleStatusChange}
+                    onPrint={handlePrint}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeSection === "simulator" && (
+          <div className="max-w-lg mx-auto">
+            <div className="bg-white rounded-xl border border-orange-200 shadow-sm overflow-hidden">
+              <div className="bg-green-600 text-white px-4 py-3 flex items-center gap-2">
+                <div className="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center text-lg">📱</div>
+                <div>
+                  <div className="font-semibold">Simulador WhatsApp</div>
+                  <div className="text-xs text-green-200">Teste o bot aqui mesmo</div>
+                </div>
+              </div>
+
+              <div className="p-4">
+                <div className="mb-3">
+                  <label className="text-xs font-medium text-gray-500 block mb-1">Número do cliente</label>
+                  <input
+                    value={simPhone}
+                    onChange={e => setSimPhone(e.target.value)}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300"
+                    placeholder="5511999998888"
+                  />
+                </div>
+
+                {simReply && (
+                  <div className="mb-4 bg-green-50 border border-green-200 rounded-xl px-4 py-3 text-sm text-gray-800 whitespace-pre-wrap">
+                    <div className="text-xs text-green-600 font-medium mb-1">Resposta do bot:</div>
+                    {simReply}
+                  </div>
+                )}
+
+                <div className="flex gap-2">
+                  <input
+                    value={simMsg}
+                    onChange={e => setSimMsg(e.target.value)}
+                    onKeyDown={e => e.key === "Enter" && !e.shiftKey && handleSimulate()}
+                    placeholder="Digite uma mensagem..."
+                    className="flex-1 border border-gray-200 rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-300"
+                    disabled={simLoading}
+                  />
+                  <button
+                    onClick={handleSimulate}
+                    disabled={simLoading || !simMsg.trim()}
+                    className="bg-orange-500 text-white rounded-xl px-4 py-2 font-medium text-sm hover:bg-orange-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {simLoading ? "..." : "Enviar"}
+                  </button>
+                </div>
+
+                <div className="mt-3">
+                  <div className="text-xs text-gray-400 mb-2">Exemplos rápidos:</div>
+                  <div className="flex flex-wrap gap-2">
+                    {["Quero um x-tudo", "Pizza calabresa sem cebola", "2 coca-colas geladas", "Quanto custa o x-bacon?"].map(msg => (
+                      <button
+                        key={msg}
+                        onClick={() => setSimMsg(msg)}
+                        className="text-xs px-2 py-1 bg-orange-50 border border-orange-200 text-orange-700 rounded-lg hover:bg-orange-100 transition-colors"
+                      >
+                        {msg}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 bg-blue-50 border border-blue-200 rounded-xl p-4 text-sm text-blue-800">
+              <div className="font-semibold mb-1">Como integrar com o WhatsApp real?</div>
+              <div className="text-xs space-y-1">
+                <p>Endpoint para receber mensagens: <code className="bg-blue-100 px-1 rounded">POST /api/whatsapp/webhook</code></p>
+                <p>Corpo: <code className="bg-blue-100 px-1 rounded">{"{ phone, message, name? }"}</code></p>
+                <p>Resposta: <code className="bg-blue-100 px-1 rounded">{"{ reply: string }"}</code></p>
+                <p className="mt-2">Compatible com WhatsApp Business API (Meta), Evolution API, Baileys, WPPConnect, etc.</p>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

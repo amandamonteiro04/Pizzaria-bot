@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Painel de Pedidos"
+version = "1.0.0"
+id = "artifacts/painel-pedidos"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24009
+
+[services.development]
+run = "pnpm --filter @workspace/painel-pedidos run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/painel-pedidos", "run", "build" ]
+publicDir = "artifacts/painel-pedidos/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24009"
+BASE_PATH = "/"
