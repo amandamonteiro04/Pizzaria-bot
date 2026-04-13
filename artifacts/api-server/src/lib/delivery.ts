@@ -1,20 +1,22 @@
 import { logger } from "./logger";
 
-const STORE_ADDRESS = "Rua Maria Zintl, 207, Guarulhos, SP, Brasil";
 const STORE_LAT = -23.4628;
 const STORE_LNG = -46.5332;
 
+// Tabela exata de taxas por km (em centavos)
 const DELIVERY_RATES = [
-  { maxKm: 2, fee: 300 },
-  { maxKm: 4, fee: 500 },
-  { maxKm: 6, fee: 700 },
-  { maxKm: 8, fee: 900 },
-  { maxKm: 10, fee: 1200 },
-  { maxKm: 15, fee: 1500 },
-  { maxKm: 20, fee: 2000 },
+  { maxKm: 1.0,  fee: 500 },
+  { maxKm: 1.5,  fee: 600 },
+  { maxKm: 2.0,  fee: 700 },
+  { maxKm: 2.5,  fee: 800 },
+  { maxKm: 3.0,  fee: 900 },
+  { maxKm: 3.5,  fee: 1000 },
+  { maxKm: 4.0,  fee: 1100 },
+  { maxKm: 4.5,  fee: 1200 },
+  { maxKm: 5.0,  fee: 1300 },
 ];
 
-const MAX_DELIVERY_KM = 20;
+const MAX_DELIVERY_KM = 5.0;
 
 function toRad(deg: number): number {
   return (deg * Math.PI) / 180;
@@ -46,20 +48,20 @@ export async function calculateDeliveryFee(address: string): Promise<DeliveryInf
     const url = `https://nominatim.openstreetmap.org/search?q=${encodedAddress}&format=json&limit=1&countrycodes=br`;
 
     const response = await fetch(url, {
-      headers: { "User-Agent": "DeliveryBot/1.0" },
+      headers: { "User-Agent": "PizzariaLaPiacenza/1.0" },
     });
 
     if (!response.ok) {
       throw new Error("Geocoding service unavailable");
     }
 
-    const data = await response.json() as Array<{lat: string; lon: string; display_name: string}>;
+    const data = await response.json() as Array<{ lat: string; lon: string }>;
 
     if (!data || data.length === 0) {
-      const encodedFull = encodeURIComponent(address + ", Brasil");
+      const encodedFull = encodeURIComponent(address + ", Guarulhos, Brasil");
       const url2 = `https://nominatim.openstreetmap.org/search?q=${encodedFull}&format=json&limit=1&countrycodes=br`;
-      const resp2 = await fetch(url2, { headers: { "User-Agent": "DeliveryBot/1.0" } });
-      const data2 = await resp2.json() as Array<{lat: string; lon: string}>;
+      const resp2 = await fetch(url2, { headers: { "User-Agent": "PizzariaLaPiacenza/1.0" } });
+      const data2 = await resp2.json() as Array<{ lat: string; lon: string }>;
       if (!data2 || data2.length === 0) {
         return {
           valid: false,
@@ -69,28 +71,25 @@ export async function calculateDeliveryFee(address: string): Promise<DeliveryInf
           message: "Não consegui localizar esse endereço. Pode confirmar o endereço completo com rua, número e bairro?",
         };
       }
-      const lat = parseFloat(data2[0].lat);
-      const lng = parseFloat(data2[0].lon);
-      return computeFee(lat, lng, address);
+      return computeFee(parseFloat(data2[0].lat), parseFloat(data2[0].lon));
     }
 
-    const lat = parseFloat(data[0].lat);
-    const lng = parseFloat(data[0].lon);
-    return computeFee(lat, lng, address);
+    return computeFee(parseFloat(data[0].lat), parseFloat(data[0].lon));
 
   } catch (err) {
     logger.error({ err }, "Error geocoding address");
+    // Fallback: taxa padrão de 2km
     return {
       valid: true,
-      distanceKm: 5,
+      distanceKm: 2,
       fee: 700,
       feeText: "R$ 7,00",
-      message: "Taxa de entrega estimada: R$ 7,00 (não foi possível calcular a distância exata)",
+      message: "Taxa de entrega: R$ 7,00 (estimada)",
     };
   }
 }
 
-function computeFee(lat: number, lng: number, address: string): DeliveryInfo {
+function computeFee(lat: number, lng: number): DeliveryInfo {
   const distanceKm = haversineDistance(STORE_LAT, STORE_LNG, lat, lng);
 
   if (distanceKm > MAX_DELIVERY_KM) {
@@ -99,12 +98,12 @@ function computeFee(lat: number, lng: number, address: string): DeliveryInfo {
       distanceKm,
       fee: 0,
       feeText: "R$ 0,00",
-      message: `Infelizmente não entregamos nessa região. Distância de ${distanceKm.toFixed(1)} km está fora da nossa área de entrega (máximo ${MAX_DELIVERY_KM} km).`,
+      message: `Infelizmente não entregamos nessa região. A distância (${distanceKm.toFixed(1)} km) está fora da nossa área de entrega (máximo 5 km).`,
     };
   }
 
   const rate = DELIVERY_RATES.find(r => distanceKm <= r.maxKm) ?? DELIVERY_RATES[DELIVERY_RATES.length - 1];
-  const fee = rate?.fee ?? 2000;
+  const fee = rate?.fee ?? 1300;
   const feeText = `R$ ${(fee / 100).toFixed(2).replace(".", ",")}`;
 
   return {
@@ -112,19 +111,8 @@ function computeFee(lat: number, lng: number, address: string): DeliveryInfo {
     distanceKm,
     fee,
     feeText,
-    message: `Taxa de entrega para ${address}: ${feeText} (${distanceKm.toFixed(1)} km de distância)`,
+    message: `Taxa de entrega: ${feeText}`,
   };
 }
 
-export function getDeliveryRatesText(): string {
-  let text = "TAXAS DE ENTREGA:\n";
-  let prevKm = 0;
-  for (const rate of DELIVERY_RATES) {
-    const fee = `R$ ${(rate.fee / 100).toFixed(2).replace(".", ",")}`;
-    text += `- Até ${rate.maxKm} km: ${fee}\n`;
-    prevKm = rate.maxKm;
-  }
-  return text;
-}
-
-export { STORE_ADDRESS };
+export const STORE_ADDRESS = "Rua Maria Zintl, 207 - Guarulhos - SP";
