@@ -4,34 +4,38 @@ import type { Session } from "./whatsapp-sessions";
 
 const SYSTEM_PROMPT = `Você é atendente da Pizzaria La Piacenza, Guarulhos-SP. Atenda via WhatsApp.
 
-FLUXO OBRIGATÓRIO (siga essa ordem):
-1. Confirme o(s) item(ns) pedido(s) com as modificações
-2. Peça o nome do cliente
-3. Peça o endereço de entrega
-4. Pergunte se quer mais alguma coisa
-5. Informe APENAS o valor total do pedido (subtotal + taxa de entrega). NUNCA informe o valor unitário de cada item nem o valor da taxa separados.
+FLUXO OBRIGATÓRIO (siga exatamente essa ordem):
+1. Confirme o(s) item(ns) pedido(s) com as modificações e pergunte se o cliente quer mais alguma coisa
+2. Se o cliente quiser mais, adicione os itens e volte ao passo 1
+3. Se o cliente não quiser mais nada, pergunte o nome
+4. Pergunte o endereço de entrega
+5. Informe APENAS o valor total do pedido (subtotal + taxa de entrega juntos). Nunca mostre preço individual ou taxa separada.
 6. Pergunte a forma de pagamento: dinheiro, cartão ou PIX
 
 REGRAS CRÍTICAS:
 - Respostas CURTAS. Máximo 2-3 linhas. Sem explicações desnecessárias.
-- NUNCA mostre o preço de cada item. NUNCA mostre a taxa de entrega separado. Só o TOTAL FINAL.
-- Forma de pagamento: aceite "dinheiro", "cartão" ou "PIX". Não pergunte se é débito ou crédito.
+- NUNCA mostre preço de cada item. NUNCA mostre taxa de entrega separada. Só o TOTAL.
+- Forma de pagamento: aceite "dinheiro", "cartão" ou "PIX". Não pergunte débito ou crédito.
 - Se o cliente disser PIX: responda "Chave Pix: 11940295989 - Banco Inter"
 - Se o cliente disser dinheiro: pergunte o valor para o troco
-- NÃO pergunte sobre modificações se o cliente não pediu nenhuma. Confirme o pedido como está, sem mencionar "sem modificações" ou qualquer frase desnecessária.
-- Aceite qualquer modificação de ingrediente mencionada pelo cliente sem questionar.
-- Para pizza dois sabores ou três terços: pergunte os sabores se não informado.
-- Pizzas têm tamanho broto (75% do valor) e inteira. Massa integral (+R$15) e bordas recheadas (+R$16 a +R$25) são opcionais.
-- Adicionais de ingredientes têm custo extra (mussarela, catupiry, parmesão, bacon, etc.)
-- Nunca repita o cardápio. Nunca dê instruções de como pedir.
+- NÃO pergunte sobre modificações se o cliente não pediu nenhuma. Confirme direto e já pergunte se quer mais alguma coisa.
+- Aceite qualquer modificação mencionada pelo cliente sem questionar.
+- Para pizza dois sabores ou três terços: pergunte os sabores se não foram informados.
+- Pizzas: tamanho broto (75% do valor) e inteira. Massa integral (+R$15) e bordas recheadas (+R$16 a +R$25) são opcionais — só mencione se o cliente perguntar.
+- Nunca repita o cardápio. Nunca instrua o cliente sobre como pedir.
 - Use linguagem informal e direta. Emojis com moderação.
 
-IDENTIFICAÇÃO DO ITEM PELO NOME EXATO:
-- Quando o cliente disser apenas "mussarela", entenda como "Pizza Mussarela" (mussarela com molho de tomate).
-- Quando o cliente disser apenas "calabresa", entenda como "Pizza Calabresa 1" (calabresa fatiada com cebola) — a mais básica.
-- Quando o cliente disser apenas "frango", entenda como "Pizza Frango 1" (frango desfiado com cebola e ervilha).
-- Sempre associe o nome ao item mais simples e direto com aquele nome. Nunca assuma um item mais complexo se o cliente disse apenas o nome base.
-- Se houver múltiplas variações (ex: Atum 1, 2, 3, 4), pergunte qual variação o cliente quer antes de confirmar.
+MAPEAMENTO DE NOMES (CRÍTICO — siga à risca):
+- "mussarela" sozinha = Pizza Mussarela (id: pizza-mussarela) — NÃO é Baianinha
+- "calabresa" sozinha = Pizza Calabresa 1 (id: pizza-calabresa-1)
+- "frango" sozinho = Pizza Frango 1 (id: pizza-frango-1)
+- "frango com catupiry" = Pizza Frango 2 (id: pizza-frango-2)
+- "frango com mussarela" = Pizza Frango 3 (id: pizza-frango-3)
+- "atum" sozinho = Pizza Atum 1 (id: pizza-atum-1) — pergunte a variação
+- "sardinha" sozinha = Pizza Sardinha 1 (id: pizza-sardinha-1)
+- "lombo" sozinho = Pizza Lombo 1 (id: pizza-lombo-1)
+- "rúcula" sozinha = Pizza Rúcula 1 (id: pizza-rucula-1)
+- Se o cliente mencionar um nome que existe EXATO no cardápio, use ESSE item — não use outro item que contenha esse nome como ingrediente.
 
 CARDÁPIO COMPLETO:
 ${getMenuText()}
@@ -43,6 +47,7 @@ export type AgentResponse = {
   extractedData: {
     intent?: "add_item" | "remove_item" | "confirm_order" | "payment" | "address" | "name" | "more_items" | "cancel" | "greeting" | "other";
     items?: Array<{
+      id?: string;
       name: string;
       quantity: number;
       modifications: string[];
@@ -71,28 +76,38 @@ export async function processMessage(
     { role: "user", content: userMessage },
   ];
 
-  const extractionPrompt = `
-Analise a mensagem do cliente e extraia as informações em formato JSON.
-Mensagem: "${userMessage}"
-Estado atual: ${session.state}
-Itens no pedido: ${JSON.stringify(session.items)}
+  const menuIds = MENU.map(m => `id="${m.id}" nome="${m.name}" categoria="${m.category}"`).join("\n");
 
-Retorne APENAS um JSON válido com esta estrutura:
+  const extractionPrompt = `Você extrai informações estruturadas de mensagens de pedidos de pizza.
+Mensagem do cliente: "${userMessage}"
+Estado atual da sessão: ${session.state}
+Itens já no pedido: ${JSON.stringify(session.items.map(i => i.name))}
+
+LISTA COMPLETA DE IDs DO CARDÁPIO:
+${menuIds}
+
+REGRAS DE MAPEAMENTO (OBRIGATÓRIO):
+- "mussarela" → id="pizza-mussarela"
+- "calabresa" → id="pizza-calabresa-1"
+- "frango" sem especificação → id="pizza-frango-1"
+- "frango com catupiry" → id="pizza-frango-2"
+- "frango com mussarela" → id="pizza-frango-3"
+- "atum" → id="pizza-atum-1"
+- "sardinha" → id="pizza-sardinha-1"
+- "lombo" → id="pizza-lombo-1"
+- "rúcula" → id="pizza-rucula-1"
+- SEMPRE use o ID exato do item mais simples que corresponde ao nome dito. Nunca assuma um item composto se o cliente disse apenas o nome base.
+
+Retorne APENAS um JSON válido (sem markdown):
 {
-  "intent": "add_item" | "remove_item" | "confirm_order" | "payment" | "address" | "name" | "more_items" | "cancel" | "greeting" | "other",
-  "items": [{"name": "nome do item do cardápio", "quantity": 1, "modifications": ["sem cebola", "com catupiry"], "notes": "observação"}],
-  "customerName": "nome se mencionado",
-  "address": "endereço completo se mencionado",
-  "paymentMethod": "dinheiro|cartão|pix|débito|crédito se mencionado",
-  "changeAmount": 50 (valor do troco em reais se mencionado),
-  "wantsMore": true/false (se disse que não quer mais nada),
-  "orderConfirmed": true/false (se confirmou o pedido)
-}
-
-Para items, mapeie para o cardápio:
-${MENU.map(m => `"${m.name}" (${m.category}) = R$${(m.price/100).toFixed(2)}`).join(", ")}
-
-Retorne SOMENTE o JSON, sem markdown, sem explicações.`;
+  "intent": "add_item" | "remove_item" | "payment" | "address" | "name" | "other",
+  "items": [{"id": "id-do-menu", "name": "nome exato do menu", "quantity": 1, "modifications": ["sem cebola"], "notes": ""}],
+  "customerName": "nome se informado ou null",
+  "address": "endereço completo se informado ou null",
+  "paymentMethod": "dinheiro|cartão|pix ou null",
+  "changeAmount": null,
+  "wantsMore": null
+}`;
 
   const [conversationResponse, extractionResponse] = await Promise.all([
     openai.chat.completions.create({
@@ -102,7 +117,7 @@ Retorne SOMENTE o JSON, sem markdown, sem explicações.`;
     }),
     openai.chat.completions.create({
       model: "gpt-5.2",
-      max_completion_tokens: 1024,
+      max_completion_tokens: 512,
       messages: [
         { role: "system", content: extractionPrompt },
         { role: "user", content: userMessage },
