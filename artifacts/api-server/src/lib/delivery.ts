@@ -136,19 +136,35 @@ function extractBairro(address: string): string | null {
   return null;
 }
 
-async function nominatimSearch(query: string): Promise<{ lat: number; lng: number } | null> {
+async function nominatimSearch(
+  query: string,
+  mustBeNearGuarulhos = false,
+): Promise<{ lat: number; lng: number } | null> {
   try {
     const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=1&countrycodes=br`;
     const resp = await fetch(url, { headers: NOMINATIM_HEADERS });
     if (!resp.ok) return null;
-    const data = await resp.json() as Array<{ lat: string; lon: string }>;
-    if (data?.[0]) {
-      return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+    const data = await resp.json() as Array<{ lat: string; lon: string; type?: string }>;
+    if (!data?.[0]) return null;
+
+    const lat = parseFloat(data[0].lat);
+    const lng = parseFloat(data[0].lon);
+
+    // Validate the result is actually near Guarulhos (within 20km of the store)
+    if (mustBeNearGuarulhos) {
+      const d = haversineDistance(STORE_LAT, STORE_LNG, lat, lng);
+      if (d > 20) return null;
     }
-    return null;
+
+    return { lat, lng };
   } catch {
     return null;
   }
+}
+
+// Returns true if the address string looks like it contains a street (rua, avenida, etc.)
+function hasStreetName(address: string): boolean {
+  return /\b(rua|r\.|av\.|avenida|al\.|alameda|estrada|travessa|trav\.)\b/i.test(address);
 }
 
 export type DeliveryInfo = {
@@ -161,30 +177,44 @@ export type DeliveryInfo = {
 
 export async function calculateDeliveryFee(address: string): Promise<DeliveryInfo> {
   try {
-    // Strategy 1: lookup in local bairro table (fast, free, precise)
-    const tableCoords = lookupBairroTable(address);
-    if (tableCoords) {
-      return computeFee(tableCoords.lat, tableCoords.lng);
-    }
+    let coords: { lat: number; lng: number } | null = null;
 
-    // Strategy 2: Nominatim with full address + Guarulhos
-    let coords = await nominatimSearch(`${address}, Guarulhos, SP, Brasil`);
+    if (hasStreetName(address)) {
+      // Address has a street name → try exact geocoding first for precise result
+      // Strategy 1a: full address via Nominatim (street-level accuracy)
+      coords = await nominatimSearch(`${address}, Guarulhos, SP, Brasil`, true);
 
-    // Strategy 3: strip house number, try again
-    if (!coords) {
-      const noNumber = address.replace(/,?\s*\d+[A-Za-z]?\b/g, "").trim();
-      coords = await nominatimSearch(`${noNumber}, Guarulhos, SP, Brasil`);
-    }
+      // Strategy 1b: strip house number and try again
+      if (!coords) {
+        const noNumber = address.replace(/,?\s*\d+[A-Za-z]?\b/g, "").trim();
+        coords = await nominatimSearch(`${noNumber}, Guarulhos, SP, Brasil`, true);
+      }
 
-    // Strategy 4: extract bairro and search
-    if (!coords) {
-      const bairro = extractBairro(address);
-      if (bairro && bairro.length > 2) {
-        coords = await nominatimSearch(`${bairro}, Guarulhos, SP, Brasil`);
+      // Strategy 1c: fall back to bairro table
+      if (!coords) {
+        coords = lookupBairroTable(address);
+      }
+    } else {
+      // No street name → bairro table is faster and more reliable
+      // Strategy 2a: bairro table lookup
+      coords = lookupBairroTable(address);
+
+      // Strategy 2b: try Nominatim anyway
+      if (!coords) {
+        coords = await nominatimSearch(`${address}, Guarulhos, SP, Brasil`, true);
       }
     }
 
-    // Strategy 5: Guarulhos city center (~0.8km from store = R$5)
+    // Strategy 3: extract bairro substring and search
+    if (!coords) {
+      const bairro = extractBairro(address);
+      if (bairro && bairro.length > 2) {
+        coords = lookupBairroTable(bairro) ??
+          await nominatimSearch(`${bairro}, Guarulhos, SP, Brasil`, true);
+      }
+    }
+
+    // Strategy 4: Guarulhos city center fallback (R$5)
     if (!coords) {
       coords = await nominatimSearch("Guarulhos, SP, Brasil");
     }
