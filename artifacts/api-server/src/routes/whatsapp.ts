@@ -176,30 +176,26 @@ router.post("/whatsapp/webhook", async (req, res) => {
   }
   if (session.state) contextInfo += `\nEstado: ${session.state}`;
 
-  // PRÉ-CALCULAR taxa de entrega quando temos nome mas ainda não temos endereço
-  // Isso garante que a IA responde com o total correto na mesma mensagem do endereço
+  // PRÉ-CALCULAR taxa de entrega ANTES de chamar a IA
+  // Quando o cliente tem nome mas não tem endereço, a mensagem atual É o endereço
   let preCalculatedDelivery: { fee: number; feeText: string; distanceKm: number; address: string } | null = null;
-  if (session.customerName && !session.address && session.items.length > 0) {
-    // Faz uma extração rápida de endereço para pré-calcular a taxa
-    const quickAddressExtract = await openaiQuickExtract(message);
-    if (quickAddressExtract) {
-      const deliveryInfo = await calculateDeliveryFee(quickAddressExtract);
-      if (deliveryInfo.valid) {
-        preCalculatedDelivery = {
-          fee: deliveryInfo.fee,
-          feeText: deliveryInfo.feeText,
-          distanceKm: deliveryInfo.distanceKm,
-          address: quickAddressExtract,
-        };
-        const currentSubtotal = session.subtotal;
-        const total = currentSubtotal + deliveryInfo.fee;
-        contextInfo += `\nEndereço detectado: ${quickAddressExtract}`;
-        contextInfo += `\nTaxa de entrega calculada: ${deliveryInfo.feeText} (${deliveryInfo.distanceKm.toFixed(1)} km)`;
-        contextInfo += `\nTotal do pedido: R$${(total / 100).toFixed(2).replace(".", ",")}`;
-        contextInfo += `\n[IMPORTANTE] Informe ao cliente que o total é R$${(total / 100).toFixed(2).replace(".", ",")} e pergunte a forma de pagamento.`;
-      } else {
-        contextInfo += `\n[SISTEMA] Endereço fora da área de entrega: ${deliveryInfo.message}`;
-      }
+  const isAddressStep = session.customerName && !session.address && session.items.length > 0 && session.state === "ask_address";
+  if (isAddressStep) {
+    const deliveryInfo = await calculateDeliveryFee(message);
+    if (deliveryInfo.valid) {
+      preCalculatedDelivery = {
+        fee: deliveryInfo.fee,
+        feeText: deliveryInfo.feeText,
+        distanceKm: deliveryInfo.distanceKm,
+        address: message,
+      };
+      const total = session.subtotal + deliveryInfo.fee;
+      contextInfo += `\nEndereço: ${message}`;
+      contextInfo += `\nTaxa de entrega calculada: ${deliveryInfo.feeText} (${deliveryInfo.distanceKm.toFixed(1)} km)`;
+      contextInfo += `\nTotal do pedido: R$${(total / 100).toFixed(2).replace(".", ",")}`;
+      contextInfo += `\n[OBRIGATÓRIO] Confirme o endereço, informe que o total é R$${(total / 100).toFixed(2).replace(".", ",")} e pergunte a forma de pagamento (dinheiro, cartão ou PIX).`;
+    } else {
+      contextInfo += `\n[SISTEMA] ${deliveryInfo.message}`;
     }
   }
 
@@ -239,38 +235,45 @@ router.post("/whatsapp/webhook", async (req, res) => {
     updateSession(phone, { items: updatedItems, subtotal });
   }
 
-  // Process name
+  // Process name — when name extracted, transition to ask_address state
   if (extractedData.customerName && !session.customerName) {
-    updateSession(phone, { customerName: extractedData.customerName });
+    updateSession(phone, { customerName: extractedData.customerName, state: "ask_address" });
   }
 
-  // Apply pre-calculated delivery if available, otherwise try from AI extraction
+  // Apply pre-calculated delivery (from pre-calc step above, reliable)
   if (preCalculatedDelivery && !session.address) {
     updateSession(phone, {
       address: preCalculatedDelivery.address,
       deliveryFee: preCalculatedDelivery.fee,
       total: subtotal + preCalculatedDelivery.fee,
+      state: "ask_payment",
     });
   } else if (extractedData.address && !session.address) {
+    // Fallback: AI extracted an address (for cases not caught by pre-calc)
     const deliveryInfo = await calculateDeliveryFee(extractedData.address);
     if (deliveryInfo.valid) {
       updateSession(phone, {
         address: extractedData.address,
         deliveryFee: deliveryInfo.fee,
         total: subtotal + deliveryInfo.fee,
+        state: "ask_payment",
       });
     }
   }
 
-  // Process payment — save order when payment is confirmed (this is the final step)
+  // Process payment — save order when payment is confirmed (final step)
   if (extractedData.paymentMethod) {
-    updateSession(phone, { paymentMethod: extractedData.paymentMethod });
-
-    // Save and print the order now that payment method is confirmed
+    updateSession(phone, { paymentMethod: extractedData.paymentMethod, state: "ask_payment" });
     const currentSession = getOrCreateSession(phone);
     if (!currentSession.orderId && currentSession.items.length > 0 && currentSession.address) {
       await saveAndPrintOrder(phone, phone, (data, msg) => req.log.info(data, msg));
     }
+  }
+
+  // Infer state transitions from conversation context when not explicitly set
+  const afterSession = getOrCreateSession(phone);
+  if (afterSession.state === "greeting" && afterSession.items.length > 0) {
+    updateSession(phone, { state: "taking_order" });
   }
 
   const updatedHistory = [

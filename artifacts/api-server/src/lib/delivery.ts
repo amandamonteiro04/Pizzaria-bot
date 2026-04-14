@@ -18,6 +18,8 @@ const DELIVERY_RATES = [
 
 const MAX_DELIVERY_KM = 5.0;
 
+const NOMINATIM_HEADERS = { "User-Agent": "PizzariaLaPiacenza/1.0" };
+
 function toRad(deg: number): number {
   return (deg * Math.PI) / 180;
 }
@@ -34,6 +36,46 @@ function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: numbe
   return R * c;
 }
 
+async function nominatimSearch(query: string): Promise<{ lat: number; lng: number } | null> {
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=1&countrycodes=br`;
+    const resp = await fetch(url, { headers: NOMINATIM_HEADERS });
+    if (!resp.ok) return null;
+    const data = await resp.json() as Array<{ lat: string; lon: string }>;
+    if (data && data.length > 0 && data[0]) {
+      return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function extractBairro(address: string): string | null {
+  // Common patterns: "Rua X, 123, Bairro Y, Guarulhos" or "Rua X 123 Bairro Y Guarulhos"
+  // Try to find the part after the number that looks like a neighborhood
+  const withCommas = address.split(",").map(s => s.trim());
+  
+  // If 3+ parts separated by comma, 3rd part is likely the bairro
+  if (withCommas.length >= 3) {
+    const candidate = withCommas[2];
+    if (candidate && !candidate.match(/\d{5}-?\d{3}/) && candidate.length > 3) {
+      return candidate.replace(/guarulhos|sp|são paulo/gi, "").trim();
+    }
+  }
+  
+  // Try to extract after house number
+  const match = address.match(/,?\s*([A-Za-zÀ-ú\s]+),?\s*(Guarulhos|SP)/i);
+  if (match && match[1]) {
+    const candidate = match[1].trim();
+    if (candidate.length > 3 && !candidate.match(/^\d/)) {
+      return candidate;
+    }
+  }
+  
+  return null;
+}
+
 export type DeliveryInfo = {
   valid: boolean;
   distanceKm: number;
@@ -44,41 +86,38 @@ export type DeliveryInfo = {
 
 export async function calculateDeliveryFee(address: string): Promise<DeliveryInfo> {
   try {
-    const encodedAddress = encodeURIComponent(address + ", Guarulhos, SP, Brasil");
-    const url = `https://nominatim.openstreetmap.org/search?q=${encodedAddress}&format=json&limit=1&countrycodes=br`;
+    // Strategy 1: full address + Guarulhos
+    let coords = await nominatimSearch(`${address}, Guarulhos, SP, Brasil`);
 
-    const response = await fetch(url, {
-      headers: { "User-Agent": "PizzariaLaPiacenza/1.0" },
-    });
-
-    if (!response.ok) {
-      throw new Error("Geocoding service unavailable");
+    // Strategy 2: try without number (just street name + bairro + city)
+    if (!coords) {
+      const noNumber = address.replace(/,?\s*\d+[A-Za-z]?\b/g, "").trim();
+      coords = await nominatimSearch(`${noNumber}, Guarulhos, SP, Brasil`);
     }
 
-    const data = await response.json() as Array<{ lat: string; lon: string }>;
-
-    if (!data || data.length === 0) {
-      const encodedFull = encodeURIComponent(address + ", Guarulhos, Brasil");
-      const url2 = `https://nominatim.openstreetmap.org/search?q=${encodedFull}&format=json&limit=1&countrycodes=br`;
-      const resp2 = await fetch(url2, { headers: { "User-Agent": "PizzariaLaPiacenza/1.0" } });
-      const data2 = await resp2.json() as Array<{ lat: string; lon: string }>;
-      if (!data2 || data2.length === 0) {
-        return {
-          valid: false,
-          distanceKm: 0,
-          fee: 0,
-          feeText: "R$ 0,00",
-          message: "Não consegui localizar esse endereço. Pode confirmar o endereço completo com rua, número e bairro?",
-        };
+    // Strategy 3: extract bairro and search by bairro + city
+    if (!coords) {
+      const bairro = extractBairro(address);
+      if (bairro && bairro.length > 2) {
+        coords = await nominatimSearch(`${bairro}, Guarulhos, SP, Brasil`);
       }
-      return computeFee(parseFloat(data2[0].lat), parseFloat(data2[0].lon));
     }
 
-    return computeFee(parseFloat(data[0].lat), parseFloat(data[0].lon));
+    // Strategy 4: just "Guarulhos SP" — use city center as approximation (~1km from store)
+    if (!coords) {
+      coords = await nominatimSearch("Guarulhos, SP, Brasil");
+    }
+
+    if (!coords) {
+      // Ultimate fallback: use store coords (0km = R$5,00)
+      return computeFee(STORE_LAT, STORE_LNG);
+    }
+
+    return computeFee(coords.lat, coords.lng);
 
   } catch (err) {
     logger.error({ err }, "Error geocoding address");
-    // Fallback: taxa padrão de 2km
+    // Fallback: R$7,00 (2km estimate)
     return {
       valid: true,
       distanceKm: 2,
