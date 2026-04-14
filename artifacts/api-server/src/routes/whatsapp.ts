@@ -264,7 +264,13 @@ router.post("/whatsapp/webhook", async (req, res) => {
     return;
   }
 
-  let contextInfo = "";
+  // Time-of-day greeting hint for the AI
+  const hourBRT = new Date().getUTCHours() - 3; // Brasília time (UTC-3)
+  const period = hourBRT >= 5 && hourBRT < 12 ? "manhã"
+    : hourBRT >= 12 && hourBRT < 18 ? "tarde"
+    : "noite";
+  let contextInfo = `Horário atual: boa ${period}.`;
+
   if (session.items.length > 0) {
     const itemsList = session.items.map(i =>
       `${i.quantity}x ${i.name}${i.modifications?.length ? " (" + i.modifications.join(", ") + ")" : ""} = R$${((i.unitPrice * (i.quantity || 1)) / 100).toFixed(2)}`
