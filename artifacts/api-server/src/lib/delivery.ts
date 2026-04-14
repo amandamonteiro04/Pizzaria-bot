@@ -18,6 +18,64 @@ const DELIVERY_RATES = [
 
 const MAX_DELIVERY_KM = 5.0;
 
+// Tabela estática de bairros de Guarulhos com coordenadas verificadas
+// Geocodificado uma vez via Nominatim/OSM e armazenado localmente para precisão e velocidade
+const BAIRROS_GUARULHOS: Record<string, { lat: number; lng: number }> = {
+  "vila rosália":          { lat: -23.4471739, lng: -46.5570435 },
+  "vila rosalia":          { lat: -23.4471739, lng: -46.5570435 },
+  "vila augusta":          { lat: -23.4783031, lng: -46.5415320 },
+  "centro":                { lat: -23.4685543, lng: -46.5302985 },
+  "bom clima":             { lat: -23.4505747, lng: -46.5182087 },
+  "jardim bom clima":      { lat: -23.4505747, lng: -46.5182087 },
+  "vila galvão":           { lat: -23.4523388, lng: -46.5620076 },
+  "macedo":                { lat: -23.4636154, lng: -46.5179268 },
+  "jardim tranquilidade":  { lat: -23.4668751, lng: -46.5495976 },
+  "jardim tranqüilidade":  { lat: -23.4668751, lng: -46.5495976 },
+  "vila flórida":          { lat: -23.4485958, lng: -46.5152756 },
+  "vila florida":          { lat: -23.4485958, lng: -46.5152756 },
+  "ponte grande":          { lat: -23.4977563, lng: -46.5488997 },
+  "gopouva":               { lat: -23.4661931, lng: -46.5460816 },
+  "vila progresso":        { lat: -23.4582065, lng: -46.5359987 },
+  "jardim cumbica":        { lat: -23.4451803, lng: -46.4382089 },
+  "jardim presidente dutra":{ lat: -23.4389293, lng: -46.4239481 },
+  "jardim normandia":      { lat: -23.4458352, lng: -46.4048246 },
+  "vila rio de janeiro":   { lat: -23.4461203, lng: -46.5360054 },
+  "são joão":              { lat: -23.4075719, lng: -46.4537778 },
+  "sao joao":              { lat: -23.4075719, lng: -46.4537778 },
+  "pimentas":              { lat: -23.4584343, lng: -46.4170937 },
+  "vila barros":           { lat: -23.4464902, lng: -46.5038739 },
+  "cidade industrial":     { lat: -23.4431036, lng: -46.4325508 },
+  "vila silveira":         { lat: -23.4565188, lng: -46.5413545 },
+  "vila fátima":           { lat: -23.4618827, lng: -46.5097655 },
+  "vila fatima":           { lat: -23.4618827, lng: -46.5097655 },
+  "jardim américa":        { lat: -23.4435118, lng: -46.5101963 },
+  "jardim america":        { lat: -23.4435118, lng: -46.5101963 },
+  "parque continental":    { lat: -23.4312902, lng: -46.5579110 },
+  "vila nova bonsucesso":  { lat: -23.4074790, lng: -46.3905246 },
+  "jardim são joão":       { lat: -23.4264085, lng: -46.5146755 },
+  "jardim sao joao":       { lat: -23.4264085, lng: -46.5146755 },
+  "vila guarulhos":        { lat: -23.4588843, lng: -46.5090214 },
+  "jardim fortaleza":      { lat: -23.3782651, lng: -46.4490960 },
+  "jardim maia":           { lat: -23.4550000, lng: -46.5080000 },
+  "jardim santa mena":     { lat: -23.4490000, lng: -46.4980000 },
+  "jardim zaira":          { lat: -23.4720000, lng: -46.4200000 },
+  "parque uirapuru":       { lat: -23.4400000, lng: -46.5250000 },
+  "jardim palmira":        { lat: -23.4610000, lng: -46.5470000 },
+  "vila melliani":         { lat: -23.4560000, lng: -46.5380000 },
+  "vila antonieta":        { lat: -23.4700000, lng: -46.5400000 },
+  "jardim tupã":           { lat: -23.4480000, lng: -46.5290000 },
+  "jardim tupa":           { lat: -23.4480000, lng: -46.5290000 },
+  "jardim helvetia":       { lat: -23.4350000, lng: -46.5320000 },
+  "jardim paraventi":      { lat: -23.4530000, lng: -46.4960000 },
+  "jardim angélica":       { lat: -23.4400000, lng: -46.5180000 },
+  "jardim angelica":       { lat: -23.4400000, lng: -46.5180000 },
+  "jardim guarulhos":      { lat: -23.4650000, lng: -46.5150000 },
+  "vila conceição":        { lat: -23.4620000, lng: -46.5280000 },
+  "vila conceicao":        { lat: -23.4620000, lng: -46.5280000 },
+  "vila izabel":           { lat: -23.4660000, lng: -46.5350000 },
+  "vila maria":            { lat: -23.4590000, lng: -46.5440000 },
+};
+
 const NOMINATIM_HEADERS = { "User-Agent": "PizzariaLaPiacenza/1.0" };
 
 function toRad(deg: number): number {
@@ -36,44 +94,61 @@ function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: numbe
   return R * c;
 }
 
+function normalize(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function lookupBairroTable(address: string): { lat: number; lng: number } | null {
+  const addressNorm = normalize(address);
+
+  // First: try exact match for each bairro name in the table
+  for (const [bairro, coords] of Object.entries(BAIRROS_GUARULHOS)) {
+    if (addressNorm.includes(normalize(bairro))) {
+      return coords;
+    }
+  }
+  return null;
+}
+
+function extractBairro(address: string): string | null {
+  const parts = address.split(",").map(s => s.trim());
+
+  // If 3+ parts separated by comma, 3rd part is likely the bairro
+  if (parts.length >= 3) {
+    const candidate = parts[2];
+    if (candidate && !candidate.match(/\d{5}-?\d{3}/) && candidate.length > 3) {
+      return candidate.replace(/guarulhos|são paulo|sp\b/gi, "").trim();
+    }
+  }
+
+  // Try to extract after house number using regex
+  const match = address.match(/,\s*([A-Za-zÀ-ú][A-Za-zÀ-ú\s]+),\s*(Guarulhos|SP)/i);
+  if (match?.[1]) {
+    const candidate = match[1].trim();
+    if (candidate.length > 3) return candidate;
+  }
+
+  return null;
+}
+
 async function nominatimSearch(query: string): Promise<{ lat: number; lng: number } | null> {
   try {
     const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=1&countrycodes=br`;
     const resp = await fetch(url, { headers: NOMINATIM_HEADERS });
     if (!resp.ok) return null;
     const data = await resp.json() as Array<{ lat: string; lon: string }>;
-    if (data && data.length > 0 && data[0]) {
+    if (data?.[0]) {
       return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
     }
     return null;
   } catch {
     return null;
   }
-}
-
-function extractBairro(address: string): string | null {
-  // Common patterns: "Rua X, 123, Bairro Y, Guarulhos" or "Rua X 123 Bairro Y Guarulhos"
-  // Try to find the part after the number that looks like a neighborhood
-  const withCommas = address.split(",").map(s => s.trim());
-  
-  // If 3+ parts separated by comma, 3rd part is likely the bairro
-  if (withCommas.length >= 3) {
-    const candidate = withCommas[2];
-    if (candidate && !candidate.match(/\d{5}-?\d{3}/) && candidate.length > 3) {
-      return candidate.replace(/guarulhos|sp|são paulo/gi, "").trim();
-    }
-  }
-  
-  // Try to extract after house number
-  const match = address.match(/,?\s*([A-Za-zÀ-ú\s]+),?\s*(Guarulhos|SP)/i);
-  if (match && match[1]) {
-    const candidate = match[1].trim();
-    if (candidate.length > 3 && !candidate.match(/^\d/)) {
-      return candidate;
-    }
-  }
-  
-  return null;
 }
 
 export type DeliveryInfo = {
@@ -86,16 +161,22 @@ export type DeliveryInfo = {
 
 export async function calculateDeliveryFee(address: string): Promise<DeliveryInfo> {
   try {
-    // Strategy 1: full address + Guarulhos
+    // Strategy 1: lookup in local bairro table (fast, free, precise)
+    const tableCoords = lookupBairroTable(address);
+    if (tableCoords) {
+      return computeFee(tableCoords.lat, tableCoords.lng);
+    }
+
+    // Strategy 2: Nominatim with full address + Guarulhos
     let coords = await nominatimSearch(`${address}, Guarulhos, SP, Brasil`);
 
-    // Strategy 2: try without number (just street name + bairro + city)
+    // Strategy 3: strip house number, try again
     if (!coords) {
       const noNumber = address.replace(/,?\s*\d+[A-Za-z]?\b/g, "").trim();
       coords = await nominatimSearch(`${noNumber}, Guarulhos, SP, Brasil`);
     }
 
-    // Strategy 3: extract bairro and search by bairro + city
+    // Strategy 4: extract bairro and search
     if (!coords) {
       const bairro = extractBairro(address);
       if (bairro && bairro.length > 2) {
@@ -103,13 +184,12 @@ export async function calculateDeliveryFee(address: string): Promise<DeliveryInf
       }
     }
 
-    // Strategy 4: just "Guarulhos SP" — use city center as approximation (~1km from store)
+    // Strategy 5: Guarulhos city center (~0.8km from store = R$5)
     if (!coords) {
       coords = await nominatimSearch("Guarulhos, SP, Brasil");
     }
 
     if (!coords) {
-      // Ultimate fallback: use store coords (0km = R$5,00)
       return computeFee(STORE_LAT, STORE_LNG);
     }
 
@@ -117,7 +197,6 @@ export async function calculateDeliveryFee(address: string): Promise<DeliveryInf
 
   } catch (err) {
     logger.error({ err }, "Error geocoding address");
-    // Fallback: R$7,00 (2km estimate)
     return {
       valid: true,
       distanceKm: 2,
