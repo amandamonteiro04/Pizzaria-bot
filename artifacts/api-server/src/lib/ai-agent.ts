@@ -98,6 +98,13 @@ REGRAS DE MAPEAMENTO (OBRIGATÓRIO):
 - "rúcula" → id="pizza-rucula-1"
 - SEMPRE use o ID exato do item mais simples que corresponde ao nome dito. Nunca assuma um item composto se o cliente disse apenas o nome base.
 
+PIZZA MEIO A MEIO — REGRA ESPECIAL (CRÍTICO):
+- Pizza meio a meio = UMA pizza com dois sabores. Deve ser extraída como UM ÚNICO item, quantity=1.
+- Use o ID do primeiro sabor mencionado. Em "notes" coloque "MEIO A MEIO: [Sabor1] / [Sabor2]".
+- Exemplo: "pizza meio a meio mussarela e calabresa" →
+  {"id": "pizza-mussarela", "name": "Pizza Mussarela / Calabresa (meio a meio)", "quantity": 1, "modifications": ["meio a meio"], "notes": "MEIO A MEIO: Mussarela / Calabresa 1"}
+- NUNCA extraia pizza meio a meio como dois itens separados. Sempre um único item.
+
 Retorne APENAS um JSON válido (sem markdown):
 {
   "intent": "add_item" | "remove_item" | "payment" | "address" | "name" | "other",

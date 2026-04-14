@@ -93,6 +93,109 @@ function findMenuItem(extractedId: string | undefined, extractedName: string, mo
   return undefined;
 }
 
+// ── Meio a meio helpers ───────────────────────────────────────────────────────
+
+function parseMeioAMeioFlavors(notes: string): [string, string] | null {
+  // Matches "MEIO A MEIO: Sabor1 / Sabor2"
+  const m = notes.match(/meio a meio\s*:\s*(.+?)\s*\/\s*(.+)/i);
+  if (m?.[1] && m?.[2]) return [m[1].trim(), m[2].trim()];
+  return null;
+}
+
+function lookupMenuByName(name: string): MenuItem | undefined {
+  const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  return (
+    MENU.find(m => norm(m.name) === norm(name)) ??
+    MENU.find(m => norm(name).includes(norm(m.name))) ??
+    MENU.find(m => norm(m.name).includes(norm(name)))
+  );
+}
+
+/**
+ * When the AI (despite instructions) still returns TWO items for meio a meio,
+ * detect the pair and merge them into ONE item at the higher price.
+ * Also corrects the price when meio a meio uses only the first flavor's ID
+ * but the second flavor is more expensive.
+ */
+function reconcileMeioAMeio(items: OrderItem[]): OrderItem[] {
+  // --- Case A: two items both marked as half-pizza ---
+  const isHalf = (item: OrderItem) => {
+    const mods = (item.modifications || []).join(" ").toLowerCase();
+    const notes = (item.notes || "").toLowerCase();
+    return /\b(meio\s*a\s*meio|metade|1\/2)\b/.test(mods + " " + notes);
+  };
+
+  const halfItems = items.filter(isHalf);
+  const rest = items.filter(i => !isHalf(i));
+
+  if (halfItems.length === 2) {
+    const [a, b] = halfItems;
+    const primary   = a.unitPrice >= b.unitPrice ? a : b;
+    const secondary = primary === a ? b : a;
+    const cleanMods = [
+      ...(primary.modifications   || []).filter(m => !/\b(meio|metade|1\/2)\b/i.test(m)),
+      ...(secondary.modifications || []).filter(m => !/\b(meio|metade|1\/2)\b/i.test(m)),
+    ].filter((v, i, arr) => arr.indexOf(v) === i);
+
+    const merged: OrderItem = {
+      name: `${primary.name} / ${secondary.name} (meio a meio)`,
+      quantity: 1,
+      unitPrice: primary.unitPrice,
+      modifications: cleanMods,
+      notes: `Meio a meio: ${primary.name} + ${secondary.name}`,
+    };
+    return [...rest, merged];
+  }
+
+  // --- Case B: ONE item already extracted as meio a meio by the AI ---
+  // Ensure the price is the max of both halves.
+  return items.map(item => {
+    const isMeio = (item.modifications || []).some(m => /meio\s*a\s*meio/i.test(m))
+      || /meio\s*a\s*meio/i.test(item.notes ?? "")
+      || /meio\s*a\s*meio/i.test(item.name);
+    if (!isMeio) return item;
+
+    // Try to extract flavor names from notes OR from the item name itself
+    const notes = item.notes ?? "";
+    let flavors = parseMeioAMeioFlavors(notes);
+
+    if (!flavors) {
+      // Try to parse from name: "Sabor1 / Sabor2 (meio a meio)" or "Sabor1 / Sabor2"
+      const nameMatch = item.name.match(/^(.+?)\s*\/\s*(.+?)(?:\s*\(meio\s*a\s*meio\))?$/i);
+      if (nameMatch?.[1] && nameMatch?.[2]) {
+        flavors = [
+          nameMatch[1].replace(/^pizza\s+/i, "").trim(),
+          nameMatch[2].replace(/^pizza\s+/i, "").replace(/\(meio\s*a\s*meio\)/i, "").trim(),
+        ];
+      }
+    }
+
+    if (!flavors) return item;
+
+    const [f1, f2] = flavors;
+    const m1 = lookupMenuByName(f1);
+    const m2 = lookupMenuByName(f2);
+
+    if (m1 && m2) {
+      const higherPrice = Math.max(m1.price, m2.price);
+      const higherItem  = m1.price >= m2.price ? m1 : m2;
+      const lowerItem   = m1.price >= m2.price ? m2 : m1;
+
+      return {
+        ...item,
+        name: `${higherItem.name} / ${lowerItem.name} (meio a meio)`,
+        unitPrice: higherPrice,
+        modifications: ["meio a meio"],
+        notes: `Meio a meio: ${higherItem.name} + ${lowerItem.name}`,
+      };
+    }
+
+    return item;
+  });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
 async function saveAndPrintOrder(phone: string, sessionPhone: string, log: (data: object, msg: string) => void) {
   const currentSession = getOrCreateSession(phone);
   if (currentSession.orderId) return; // Already saved
@@ -177,9 +280,19 @@ router.post("/whatsapp/webhook", async (req, res) => {
   if (session.state) contextInfo += `\nEstado: ${session.state}`;
 
   // PRÉ-CALCULAR taxa de entrega ANTES de chamar a IA
-  // Quando o cliente tem nome mas não tem endereço, a mensagem atual É o endereço
+  // Condição: cliente tem nome, ainda não tem endereço, tem itens no pedido
+  // e a mensagem parece um endereço (tem padrão de rua/bairro) OU o estado é ask_address
+  const looksLikeAddress = (msg: string) => {
+    const m = msg.toLowerCase();
+    // Reject very short messages or messages that look like names/greetings
+    if (m.length < 5 || /^(sim|não|nao|ok|oi|olá|ola|s|n)$/i.test(m.trim())) return false;
+    // Matches street patterns or neighborhood/district patterns or just a standalone address word
+    return /\b(rua|r\.|av\.|avenida|al\.|alameda|estrada|trav\.|travessa|vila|jardim|parque|bairro|centro|cidade)\b/i.test(msg)
+      || session.state === "ask_address";
+  };
+
   let preCalculatedDelivery: { fee: number; feeText: string; distanceKm: number; address: string } | null = null;
-  const isAddressStep = session.customerName && !session.address && session.items.length > 0 && session.state === "ask_address";
+  const isAddressStep = session.customerName && !session.address && session.items.length > 0 && looksLikeAddress(message);
   if (isAddressStep) {
     const deliveryInfo = await calculateDeliveryFee(message);
     if (deliveryInfo.valid) {
@@ -208,8 +321,25 @@ router.post("/whatsapp/webhook", async (req, res) => {
 
   if (extractedData.items && extractedData.items.length > 0) {
     for (const extracted of extractedData.items) {
-      const menuItem = findMenuItem(extracted.id, extracted.name, extracted.modifications || []);
+      const isMeioAMeio = (extracted.modifications || []).some(m => /meio\s*a\s*meio/i.test(m))
+        || /meio\s*a\s*meio/i.test(extracted.notes ?? "");
 
+      if (isMeioAMeio) {
+        // Build a special meio a meio order item — price will be corrected by reconcileMeioAMeio
+        const menuItem = findMenuItem(extracted.id, extracted.name, extracted.modifications || []);
+        const basePrice = menuItem?.price ?? 0;
+        const orderItem: OrderItem = {
+          name: extracted.name,          // Keep the combined name the AI provided
+          quantity: 1,
+          unitPrice: basePrice,
+          modifications: ["meio a meio"],
+          notes: extracted.notes ?? "",
+        };
+        updatedItems.push(orderItem);
+        continue;
+      }
+
+      const menuItem = findMenuItem(extracted.id, extracted.name, extracted.modifications || []);
       if (menuItem) {
         const existingIndex = updatedItems.findIndex(i => i.name === menuItem.name);
         const orderItem: OrderItem = {
@@ -231,6 +361,8 @@ router.post("/whatsapp/webhook", async (req, res) => {
       }
     }
 
+    // Merge / correct any meio a meio items
+    updatedItems = reconcileMeioAMeio(updatedItems);
     subtotal = updatedItems.reduce((sum, item) => sum + (item.unitPrice * (item.quantity || 1)), 0);
     updateSession(phone, { items: updatedItems, subtotal });
   }
