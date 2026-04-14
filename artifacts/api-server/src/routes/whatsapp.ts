@@ -327,19 +327,32 @@ router.post("/whatsapp/webhook", async (req, res) => {
 
   if (extractedData.items && extractedData.items.length > 0) {
     for (const extracted of extractedData.items) {
-      const isMeioAMeio = (extracted.modifications || []).some(m => /meio\s*a\s*meio/i.test(m))
+      const isMeioAMeio = !!(extracted.halfAndHalfWith)
+        || (extracted.modifications || []).some(m => /meio\s*a\s*meio/i.test(m))
         || /meio\s*a\s*meio/i.test(extracted.notes ?? "");
 
       if (isMeioAMeio) {
-        // Build a special meio a meio order item — price will be corrected by reconcileMeioAMeio
-        const menuItem = findMenuItem(extracted.id, extracted.name, extracted.modifications || []);
-        const basePrice = menuItem?.price ?? 0;
+        // Meio a meio: look up both flavors and price at the higher one
+        const item1 = findMenuItem(extracted.id, extracted.name, []);
+        const item2Id = extracted.halfAndHalfWith;
+        const item2 = item2Id ? MENU.find(m => m.id === item2Id) : undefined;
+
+        const price1 = item1?.price ?? 0;
+        const price2 = item2?.price ?? 0;
+        const higherPrice = Math.max(price1, price2);
+        const primaryItem = price1 >= price2 ? item1 : item2;
+        const secondaryItem = price1 >= price2 ? item2 : item1;
+
+        const name1 = primaryItem?.name ?? extracted.name;
+        const name2 = secondaryItem?.name ?? (item2Id ?? "");
+        const combinedName = name2 ? `${name1} / ${name2} (meio a meio)` : extracted.name;
+
         const orderItem: OrderItem = {
-          name: extracted.name,          // Keep the combined name the AI provided
+          name: combinedName,
           quantity: 1,
-          unitPrice: basePrice,
+          unitPrice: higherPrice > 0 ? higherPrice : (item1?.price ?? 0),
           modifications: ["meio a meio"],
-          notes: extracted.notes ?? "",
+          notes: name2 ? `Meio a meio: ${name1} + ${name2}` : (extracted.notes ?? ""),
         };
         updatedItems.push(orderItem);
         continue;

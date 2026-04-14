@@ -53,6 +53,7 @@ export type AgentResponse = {
     intent?: "add_item" | "remove_item" | "confirm_order" | "payment" | "address" | "name" | "more_items" | "cancel" | "greeting" | "other";
     items?: Array<{
       id?: string;
+      halfAndHalfWith?: string | null;
       name: string;
       quantity: number;
       modifications: string[];
@@ -105,15 +106,16 @@ REGRAS DE MAPEAMENTO (OBRIGATÓRIO):
 
 PIZZA MEIO A MEIO — REGRA ESPECIAL (CRÍTICO):
 - Pizza meio a meio = UMA pizza com dois sabores. Deve ser extraída como UM ÚNICO item, quantity=1.
-- Use o ID do primeiro sabor mencionado. Em "notes" coloque "MEIO A MEIO: [Sabor1] / [Sabor2]".
+- Use o ID do primeiro sabor em "id". Coloque o ID do SEGUNDO sabor no campo "halfAndHalfWith".
+- Em "name" coloque: "Sabor1 / Sabor2 (meio a meio)". Em "modifications" coloque ["meio a meio"].
 - Exemplo: "pizza meio a meio mussarela e calabresa" →
-  {"id": "pizza-mussarela", "name": "Pizza Mussarela / Calabresa (meio a meio)", "quantity": 1, "modifications": ["meio a meio"], "notes": "MEIO A MEIO: Mussarela / Calabresa 1"}
-- NUNCA extraia pizza meio a meio como dois itens separados. Sempre um único item.
+  {"id": "pizza-mussarela", "halfAndHalfWith": "pizza-calabresa-1", "name": "Mussarela / Calabresa 1 (meio a meio)", "quantity": 1, "modifications": ["meio a meio"], "notes": ""}
+- NUNCA extraia pizza meio a meio como dois itens separados. Sempre um único item com halfAndHalfWith.
 
 Retorne APENAS um JSON válido (sem markdown):
 {
   "intent": "add_item" | "remove_item" | "payment" | "address" | "name" | "other",
-  "items": [{"id": "id-do-menu", "name": "nome exato do menu", "quantity": 1, "modifications": ["sem cebola"], "notes": ""}],
+  "items": [{"id": "id-do-menu", "halfAndHalfWith": "id-do-segundo-sabor-ou-null", "name": "nome exato do menu", "quantity": 1, "modifications": ["sem cebola"], "notes": ""}],
   "customerName": "nome se informado ou null",
   "address": "endereço completo se informado ou null",
   "paymentMethod": "dinheiro|cartão|pix ou null",
