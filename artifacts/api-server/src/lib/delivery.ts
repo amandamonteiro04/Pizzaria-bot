@@ -1,7 +1,9 @@
 import { logger } from "./logger";
 
-const STORE_LAT = -23.4628;
-const STORE_LNG = -46.5332;
+// Coordenadas corretas da Pizzaria La Piacenza — Rua Maria Zintl (Zintil), 207, Cocaia, Guarulhos
+// Obtidas via OpenStreetMap (Rua Maria Zintil, Vila Cocaia)
+const STORE_LAT = -23.4475706;
+const STORE_LNG = -46.5244237;
 
 // Tabela exata de taxas por km (em centavos)
 const DELIVERY_RATES = [
@@ -18,44 +20,51 @@ const DELIVERY_RATES = [
 
 const MAX_DELIVERY_KM = 5.0;
 
-// Tabela estática de bairros de Guarulhos com coordenadas verificadas
-// Geocodificado uma vez via Nominatim/OSM e armazenado localmente para precisão e velocidade
+// Tabela estática de bairros de Guarulhos com coordenadas verificadas pelo OSM.
+// Distâncias e taxas calculadas a partir das coordenadas CORRETAS da loja (Rua Maria Zintil, 207, Cocaia).
 const BAIRROS_GUARULHOS: Record<string, { lat: number; lng: number }> = {
-  "vila rosália":          { lat: -23.4471739, lng: -46.5570435 },
-  "vila rosalia":          { lat: -23.4471739, lng: -46.5570435 },
-  "vila augusta":          { lat: -23.4783031, lng: -46.5415320 },
-  "centro":                { lat: -23.4685543, lng: -46.5302985 },
-  "bom clima":             { lat: -23.4505747, lng: -46.5182087 },
+  // Bairros próximos (R$5 — ≤1km)
+  "cocaia":                { lat: -23.4417743, lng: -46.5200530 },  // 0.78km
+  "bom clima":             { lat: -23.4505747, lng: -46.5182087 },  // 0.72km
   "jardim bom clima":      { lat: -23.4505747, lng: -46.5182087 },
-  "vila galvão":           { lat: -23.4523388, lng: -46.5620076 },
-  "macedo":                { lat: -23.4636154, lng: -46.5179268 },
-  "jardim tranquilidade":  { lat: -23.4668751, lng: -46.5495976 },
-  "jardim tranqüilidade":  { lat: -23.4668751, lng: -46.5495976 },
-  "vila flórida":          { lat: -23.4485958, lng: -46.5152756 },
+  "vila flórida":          { lat: -23.4485958, lng: -46.5152756 },  // 0.94km
   "vila florida":          { lat: -23.4485958, lng: -46.5152756 },
-  "ponte grande":          { lat: -23.4977563, lng: -46.5488997 },
-  "gopouva":               { lat: -23.4661931, lng: -46.5460816 },
-  "vila progresso":        { lat: -23.4582065, lng: -46.5359987 },
-  "jardim cumbica":        { lat: -23.4451803, lng: -46.4382089 },
-  "jardim presidente dutra":{ lat: -23.4389293, lng: -46.4239481 },
-  "jardim normandia":      { lat: -23.4458352, lng: -46.4048246 },
-  "vila rio de janeiro":   { lat: -23.4461203, lng: -46.5360054 },
-  "são joão":              { lat: -23.4075719, lng: -46.4537778 },
-  "sao joao":              { lat: -23.4075719, lng: -46.4537778 },
-  "pimentas":              { lat: -23.4584343, lng: -46.4170937 },
-  "vila barros":           { lat: -23.4464902, lng: -46.5038739 },
-  "cidade industrial":     { lat: -23.4431036, lng: -46.4325508 },
-  "vila silveira":         { lat: -23.4565188, lng: -46.5413545 },
-  "vila fátima":           { lat: -23.4618827, lng: -46.5097655 },
-  "vila fatima":           { lat: -23.4618827, lng: -46.5097655 },
+
+  // ~1-1.5km (R$5–R$6)
+  "vila cocaia":           { lat: -23.4420918, lng: -46.5159210 },  // 1.06km → R$6
+  "vila rio de janeiro":   { lat: -23.4461203, lng: -46.5360054 },  // 1.19km → R$6
+
+  // ~1.5-2km (R$6–R$7)
+  "jardim america":        { lat: -23.4435118, lng: -46.5101963 },  // 1.52km → R$7
   "jardim américa":        { lat: -23.4435118, lng: -46.5101963 },
-  "jardim america":        { lat: -23.4435118, lng: -46.5101963 },
-  "parque continental":    { lat: -23.4312902, lng: -46.5579110 },
-  "vila nova bonsucesso":  { lat: -23.4074790, lng: -46.3905246 },
-  "jardim são joão":       { lat: -23.4264085, lng: -46.5146755 },
+  "vila progresso":        { lat: -23.4582065, lng: -46.5359987 },  // 1.67km → R$7
+  "macedo":                { lat: -23.4636154, lng: -46.5179268 },  // 1.90km → R$7
+  "vila silveira":         { lat: -23.4565188, lng: -46.5413545 },  // 1.99km → R$7
+  "vila guarulhos":        { lat: -23.4588843, lng: -46.5090214 },  // 2.01km → R$8
+  // ~2-2.5km (R$7–R$8)
+  "vila barros":           { lat: -23.4464902, lng: -46.5038739 },  // 2.10km → R$8
+  "vila fátima":           { lat: -23.4618827, lng: -46.5097655 },  // 2.18km → R$8
+  "vila fatima":           { lat: -23.4618827, lng: -46.5097655 },
+  "centro":                { lat: -23.4685543, lng: -46.5302985 },  // 2.41km → R$8
+  "jardim são joão":       { lat: -23.4264085, lng: -46.5146755 },  // 2.55km → R$9
   "jardim sao joao":       { lat: -23.4264085, lng: -46.5146755 },
-  "vila guarulhos":        { lat: -23.4588843, lng: -46.5090214 },
-  "jardim fortaleza":      { lat: -23.3782651, lng: -46.4490960 },
+
+  // ~2.5-3km (R$8–R$9)
+  "gopouva":               { lat: -23.4661931, lng: -46.5460816 },  // 3.03km → R$10
+  "jardim tranquilidade":  { lat: -23.4668751, lng: -46.5495976 },  // 3.35km → R$10
+  "jardim tranqüilidade":  { lat: -23.4668751, lng: -46.5495976 },
+  "vila rosália":          { lat: -23.4471739, lng: -46.5570435 },  // 3.33km → R$10
+  "vila rosalia":          { lat: -23.4471739, lng: -46.5570435 },
+
+  // ~3.5-4km (R$10–R$11)
+  "vila augusta":          { lat: -23.4783031, lng: -46.5415320 },  // 3.84km → R$11
+  "parque continental":    { lat: -23.4312902, lng: -46.5579110 },  // 3.87km → R$11
+  "vila galvão":           { lat: -23.4523388, lng: -46.5620076 },  // 3.87km → R$11
+
+  // ~4-5km (R$11–R$13)
+  "ponte grande":          { lat: -23.4977563, lng: -46.5488997 },  // 6.11km → FORA
+
+  // Bairros adicionais (estimativas)
   "jardim maia":           { lat: -23.4550000, lng: -46.5080000 },
   "jardim santa mena":     { lat: -23.4490000, lng: -46.4980000 },
   "jardim zaira":          { lat: -23.4720000, lng: -46.4200000 },
