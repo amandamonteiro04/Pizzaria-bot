@@ -351,7 +351,7 @@ router.post("/whatsapp/webhook", async (req, res) => {
           || /\bbroto\b/i.test(extracted.notes ?? "")
           || /\bbroto\b/i.test(extracted.name);
         const basePrice = higherPrice > 0 ? higherPrice : (item1?.price ?? 0);
-        const meioPrice = isBrotoMeio ? Math.round(basePrice * 0.75 / 50) * 50 : basePrice;
+        const meioPrice = isBrotoMeio ? Math.ceil(basePrice * 0.75 / 100) * 100 : basePrice;
         const orderItem: OrderItem = {
           name: combinedName,
           quantity: 1,
@@ -370,8 +370,8 @@ router.post("/whatsapp/webhook", async (req, res) => {
         const isBroto = mods.some(m => /\bbroto\b/i.test(m))
           || /\bbroto\b/i.test(extracted.name)
           || /\bbroto\b/i.test(extracted.notes ?? "");
-        // Broto = 75% do preço da pizza inteira (arredondado para cima ao múltiplo de 50 centavos)
-        const rawPrice = isBroto ? Math.round(menuItem.price * 0.75 / 50) * 50 : menuItem.price;
+        // Broto = 75% do preço da pizza inteira (arredondado para CIMA ao real inteiro mais próximo)
+        const rawPrice = isBroto ? Math.ceil(menuItem.price * 0.75 / 100) * 100 : menuItem.price;
         const orderItem: OrderItem = {
           name: menuItem.name,
           quantity: extracted.quantity || 1,
