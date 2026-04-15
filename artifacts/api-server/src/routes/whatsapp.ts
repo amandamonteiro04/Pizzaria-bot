@@ -347,11 +347,16 @@ router.post("/whatsapp/webhook", async (req, res) => {
         const name2 = secondaryItem?.name ?? (item2Id ?? "");
         const combinedName = name2 ? `${name1} / ${name2} (meio a meio)` : extracted.name;
 
+        const isBrotoMeio = (extracted.modifications || []).some(m => /\bbroto\b/i.test(m))
+          || /\bbroto\b/i.test(extracted.notes ?? "")
+          || /\bbroto\b/i.test(extracted.name);
+        const basePrice = higherPrice > 0 ? higherPrice : (item1?.price ?? 0);
+        const meioPrice = isBrotoMeio ? Math.round(basePrice * 0.75 / 50) * 50 : basePrice;
         const orderItem: OrderItem = {
           name: combinedName,
           quantity: 1,
-          unitPrice: higherPrice > 0 ? higherPrice : (item1?.price ?? 0),
-          modifications: ["meio a meio"],
+          unitPrice: meioPrice,
+          modifications: isBrotoMeio ? ["meio a meio", "broto"] : ["meio a meio"],
           notes: name2 ? `Meio a meio: ${name1} + ${name2}` : (extracted.notes ?? ""),
         };
         updatedItems.push(orderItem);
@@ -361,11 +366,17 @@ router.post("/whatsapp/webhook", async (req, res) => {
       const menuItem = findMenuItem(extracted.id, extracted.name, extracted.modifications || []);
       if (menuItem) {
         const existingIndex = updatedItems.findIndex(i => i.name === menuItem.name);
+        const mods = extracted.modifications || [];
+        const isBroto = mods.some(m => /\bbroto\b/i.test(m))
+          || /\bbroto\b/i.test(extracted.name)
+          || /\bbroto\b/i.test(extracted.notes ?? "");
+        // Broto = 75% do preço da pizza inteira (arredondado para cima ao múltiplo de 50 centavos)
+        const rawPrice = isBroto ? Math.round(menuItem.price * 0.75 / 50) * 50 : menuItem.price;
         const orderItem: OrderItem = {
           name: menuItem.name,
           quantity: extracted.quantity || 1,
-          unitPrice: menuItem.price,
-          modifications: extracted.modifications || [],
+          unitPrice: rawPrice,
+          modifications: mods,
           notes: extracted.notes,
         };
 
