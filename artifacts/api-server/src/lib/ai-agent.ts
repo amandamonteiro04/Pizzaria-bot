@@ -108,8 +108,11 @@ PIZZA MEIO A MEIO — REGRA ESPECIAL (CRÍTICO):
 - Pizza meio a meio = UMA pizza com dois sabores. Deve ser extraída como UM ÚNICO item, quantity=1.
 - Use o ID do primeiro sabor em "id". Coloque o ID do SEGUNDO sabor no campo "halfAndHalfWith".
 - Em "name" coloque: "Sabor1 / Sabor2 (meio a meio)". Em "modifications" coloque ["meio a meio"].
-- Exemplo: "pizza meio a meio mussarela e calabresa" →
+- Se o cliente pedir BROTO meio a meio, inclua "broto" TAMBÉM nas modifications: ["meio a meio", "broto"].
+- Exemplo normal: "pizza meio a meio mussarela e calabresa" →
   {"id": "pizza-mussarela", "halfAndHalfWith": "pizza-calabresa-1", "name": "Mussarela / Calabresa 1 (meio a meio)", "quantity": 1, "modifications": ["meio a meio"], "notes": ""}
+- Exemplo broto: "broto meio a meio mussarela e frango" →
+  {"id": "pizza-mussarela", "halfAndHalfWith": "pizza-frango-catupiry", "name": "Mussarela / Frango com Catupiry (meio a meio)", "quantity": 1, "modifications": ["meio a meio", "broto"], "notes": ""}
 - NUNCA extraia pizza meio a meio como dois itens separados. Sempre um único item com halfAndHalfWith.
 
 Retorne APENAS um JSON válido (sem markdown):

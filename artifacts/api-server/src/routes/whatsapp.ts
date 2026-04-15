@@ -181,11 +181,18 @@ function reconcileMeioAMeio(items: OrderItem[]): OrderItem[] {
       const higherItem  = m1.price >= m2.price ? m1 : m2;
       const lowerItem   = m1.price >= m2.price ? m2 : m1;
 
+      // Preservar desconto de broto: se o item já tem "broto" nas modificações,
+      // manter o preço broto calculado anteriormente (não sobrescrever com o preço integral)
+      const isBroto = (item.modifications || []).some(m => /\bbroto\b/i.test(m));
+      const finalPrice = isBroto
+        ? Math.ceil(higherPrice * 0.75 / 100) * 100
+        : higherPrice;
+
       return {
         ...item,
         name: `${higherItem.name} / ${lowerItem.name} (meio a meio)`,
-        unitPrice: higherPrice,
-        modifications: ["meio a meio"],
+        unitPrice: finalPrice,
+        modifications: isBroto ? ["meio a meio", "broto"] : ["meio a meio"],
         notes: `Meio a meio: ${higherItem.name} + ${lowerItem.name}`,
       };
     }
@@ -347,9 +354,11 @@ router.post("/whatsapp/webhook", async (req, res) => {
         const name2 = secondaryItem?.name ?? (item2Id ?? "");
         const combinedName = name2 ? `${name1} / ${name2} (meio a meio)` : extracted.name;
 
+        // Detecta broto nas modificações, nome, notas OU na mensagem original do cliente
         const isBrotoMeio = (extracted.modifications || []).some(m => /\bbroto\b/i.test(m))
           || /\bbroto\b/i.test(extracted.notes ?? "")
-          || /\bbroto\b/i.test(extracted.name);
+          || /\bbroto\b/i.test(extracted.name)
+          || /\bbroto\b/i.test(message);
         const basePrice = higherPrice > 0 ? higherPrice : (item1?.price ?? 0);
         const meioPrice = isBrotoMeio ? Math.ceil(basePrice * 0.75 / 100) * 100 : basePrice;
         const orderItem: OrderItem = {
@@ -367,9 +376,11 @@ router.post("/whatsapp/webhook", async (req, res) => {
       if (menuItem) {
         const existingIndex = updatedItems.findIndex(i => i.name === menuItem.name);
         const mods = extracted.modifications || [];
+        // Detecta broto nas modificações, nome, notas OU na mensagem original do cliente
         const isBroto = mods.some(m => /\bbroto\b/i.test(m))
           || /\bbroto\b/i.test(extracted.name)
-          || /\bbroto\b/i.test(extracted.notes ?? "");
+          || /\bbroto\b/i.test(extracted.notes ?? "")
+          || /\bbroto\b/i.test(message);
         // Broto = 75% do preço da pizza inteira (arredondado para CIMA ao real inteiro mais próximo)
         const rawPrice = isBroto ? Math.ceil(menuItem.price * 0.75 / 100) * 100 : menuItem.price;
         const orderItem: OrderItem = {
