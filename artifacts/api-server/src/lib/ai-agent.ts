@@ -25,6 +25,7 @@ REGRAS CRÍTICAS:
 - Se o cliente disser dinheiro: pergunte o valor para o troco
 - NÃO pergunte sobre modificações se o cliente não pediu nenhuma. Confirme direto e já pergunte se quer mais alguma coisa.
 - Aceite qualquer modificação mencionada pelo cliente sem questionar.
+- MODIFICAÇÕES EM ITENS JÁ PEDIDOS (CRÍTICO): Se o cliente já tem um item no pedido e pede modificações (ex: "sem cebola", "com milho"), use EXATAMENTE o mesmo ID que já está no pedido. NUNCA troque de variante (ex: se tem "Portuguesa 1" no pedido, não mude para "Portuguesa 2" só porque a 2 tem ervilha). Pegue a informação dos "Itens no pedido" do contexto.
 - Para pizza dois sabores ou três terços: pergunte os sabores se não foram informados.
 - Pizzas: tamanho broto (75% do valor) e inteira. Massa integral (+R$15) e bordas recheadas (+R$16 a +R$25) são opcionais — só mencione se o cliente perguntar.
 - Nunca repita o cardápio. Nunca instrua o cliente sobre como pedir.

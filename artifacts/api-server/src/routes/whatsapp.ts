@@ -374,8 +374,18 @@ router.post("/whatsapp/webhook", async (req, res) => {
 
       const menuItem = findMenuItem(extracted.id, extracted.name, extracted.modifications || []);
       if (menuItem) {
-        const existingIndex = updatedItems.findIndex(i => i.name === menuItem.name);
         const mods = extracted.modifications || [];
+
+        // Busca exata pelo nome do item
+        let existingIndex = updatedItems.findIndex(i => i.name === menuItem.name);
+
+        // Fallback: se não achou pelo nome exato mas há modificações (AI pode ter trocado a variante),
+        // tenta encontrar um item no pedido com o mesmo "nome base" (sem número da variante)
+        if (existingIndex === -1 && mods.length > 0) {
+          const baseName = menuItem.name.replace(/\s+\d+$/, "").toLowerCase();
+          const fuzzyIdx = updatedItems.findIndex(i => i.name.replace(/\s+\d+$/, "").toLowerCase() === baseName);
+          if (fuzzyIdx >= 0) existingIndex = fuzzyIdx;
+        }
         // Detecta broto nas modificações, nome, notas OU na mensagem original do cliente
         const isBroto = mods.some(m => /\bbroto\b/i.test(m))
           || /\bbroto\b/i.test(extracted.name)
@@ -391,11 +401,39 @@ router.post("/whatsapp/webhook", async (req, res) => {
           notes: extracted.notes,
         };
 
-        if (existingIndex >= 0 && (!extracted.modifications || extracted.modifications.length === 0)) {
-          updatedItems[existingIndex] = {
-            ...updatedItems[existingIndex],
-            quantity: (updatedItems[existingIndex].quantity || 1) + (extracted.quantity || 1),
-          };
+        if (existingIndex >= 0) {
+          const existing = updatedItems[existingIndex];
+          const existingMods = existing.modifications || [];
+          const newMods = mods;
+
+          if (newMods.length > 0 && existingMods.length === 0) {
+            // Cliente está modificando um item já adicionado sem mods — mescla as modificações
+            updatedItems[existingIndex] = {
+              ...existing,
+              modifications: newMods,
+              notes: orderItem.notes || existing.notes,
+            };
+          } else if (newMods.length > 0 && existingMods.length > 0) {
+            // Item já tem mods — cliente quer uma nova versão diferente do mesmo item
+            // Verificar se as mods são iguais (duplicata) ou diferentes (item separado)
+            const isSameMod = newMods.every(m => existingMods.includes(m));
+            if (isSameMod) {
+              // Mesmas modificações — aumenta quantidade
+              updatedItems[existingIndex] = {
+                ...existing,
+                quantity: (existing.quantity || 1) + (orderItem.quantity || 1),
+              };
+            } else {
+              // Mods diferentes — segundo item com personalização diferente
+              updatedItems.push(orderItem);
+            }
+          } else {
+            // Sem novas modificações — aumenta quantidade
+            updatedItems[existingIndex] = {
+              ...existing,
+              quantity: (existing.quantity || 1) + (orderItem.quantity || 1),
+            };
+          }
         } else {
           updatedItems.push(orderItem);
         }
