@@ -214,6 +214,109 @@ export const MENU: MenuItem[] = [
   { id: "vinho-grande", name: "Vinho Tinto Seco/Suave (grande)", category: "Bebidas", price: 4650, description: "Vinho tinto tamanho grande." },
 ];
 
+// ─── TABELA DE ADICIONAIS PAGOS (em centavos) ───────────────────────────────
+// Chaves normalizadas (minúsculas, sem acento); valores por porção da pizza
+// "inteira" = pizza inteira (8 pedaços), "metade" = 4 pedaços, "terco" = ~3 pedaços
+// Broto (4 pedaços) usa pricing de "metade" automaticamente no servidor
+export type AddonPortion = "inteira" | "metade" | "terco";
+export type AddonEntry = { inteira: number; metade: number; terco: number };
+
+export const ADDON_PRICES: Record<string, AddonEntry> = {
+  // ingredientes
+  "mussarela":             { inteira: 1100, metade:  600, terco:  400 },
+  "catupiry":              { inteira: 1200, metade:  600, terco:  500 },
+  "parmesao":              { inteira:  800, metade:  500, terco:  400 },
+  "provolone":             { inteira:  800, metade:  500, terco:  400 },
+  "parmesao provolone":    { inteira:  800, metade:  500, terco:  400 },
+  "bacon":                 { inteira: 1100, metade:  600, terco:  400 },
+  "milho":                 { inteira:  900, metade:  500, terco:  300 },
+  "alho":                  { inteira:  900, metade:  500, terco:  300 },
+  "batata palha":          { inteira:  900, metade:  500, terco:  300 },
+  "ovo":                   { inteira:  900, metade:  500, terco:  300 },
+  "ovos":                  { inteira:  900, metade:  500, terco:  300 },
+  "peperoni":              { inteira: 1400, metade:  800, terco:  600 },
+  "pepperoni":             { inteira: 1400, metade:  800, terco:  600 },
+  "champignon":            { inteira:  900, metade:  500, terco:  400 },
+  "palmito":               { inteira: 1100, metade:  600, terco:  400 },
+  "gorgonzola":            { inteira: 1400, metade:  800, terco:  600 },
+  "mussarela de bufala":   { inteira: 2000, metade: 1200, terco:  800 },
+  "mussarela bufala":      { inteira: 2000, metade: 1200, terco:  800 },
+  "bufala":                { inteira: 2000, metade: 1200, terco:  800 },
+  // mais molho: cobrado por porção igual, usar "inteira" como flag
+  "mais molho":            { inteira:  100, metade:  100, terco:  100 },
+  // cebola extra (adicionar, não remover)
+  "cebola":                { inteira:  200, metade:  100, terco:  100 },
+  // trocas pagas
+  "trocar parmesao mussarela":  { inteira: 800, metade: 500, terco: 400 },
+  "trocar presunto peru":       { inteira: 1000, metade: 600, terco: 600 },
+  // trocar presunto por calabresa: sem acréscimo (não entra aqui)
+};
+
+/** Normaliza o nome de um adicional para buscar na tabela */
+function normalizeAddon(raw: string): string {
+  return raw
+    .toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9 ]/g, "")
+    .trim();
+}
+
+/** Calcula o preço (em centavos) de um adicional pago.
+ *  isBroto → porção "metade" por padrão (pode ser sobrescrito pelo campo portion).
+ *  Retorna 0 se não reconhecer o ingrediente.
+ */
+export function calculateAddonPrice(
+  ingredient: string,
+  portion: AddonPortion,
+  isBroto: boolean
+): number {
+  const key = normalizeAddon(ingredient);
+  const entry = ADDON_PRICES[key];
+  if (!entry) return 0;
+  const effectivePortion: AddonPortion = isBroto && portion === "inteira" ? "metade" : portion;
+  return entry[effectivePortion];
+}
+
+/** Retorna string formatada com os preços dos adicionais para o prompt da IA */
+export function getAddonPricesText(): string {
+  const fmt = (c: number) => `R$${(c / 100).toFixed(2).replace(".", ",")}`;
+  return `
+ADICIONAIS PAGOS (por porção da pizza):
+Ingrediente              | Pizza inteira | Metade | 1 Terço
+Mussarela                | ${fmt(1100)}       | ${fmt(600)}   | ${fmt(400)}
+Catupiry                 | ${fmt(1200)}       | ${fmt(600)}   | ${fmt(500)}
+Parmesão / Provolone     | ${fmt(800)}        | ${fmt(500)}   | ${fmt(400)}
+Bacon                    | ${fmt(1100)}       | ${fmt(600)}   | ${fmt(400)}
+Milho                    | ${fmt(900)}        | ${fmt(500)}   | ${fmt(300)}
+Alho                     | ${fmt(900)}        | ${fmt(500)}   | ${fmt(300)}
+Batata Palha             | ${fmt(900)}        | ${fmt(500)}   | ${fmt(300)}
+Ovo                      | ${fmt(900)}        | ${fmt(500)}   | ${fmt(300)}
+Peperoni                 | ${fmt(1400)}       | ${fmt(800)}   | ${fmt(600)}
+Champignon               | ${fmt(900)}        | ${fmt(500)}   | ${fmt(400)}
+Palmito                  | ${fmt(1100)}       | ${fmt(600)}   | ${fmt(400)}
+Gorgonzola               | ${fmt(1400)}       | ${fmt(800)}   | ${fmt(600)}
+Mussarela de Búfala      | ${fmt(2000)}       | ${fmt(1200)}  | ${fmt(800)}
+Mais molho               | +${fmt(100)} (sempre)
+Cebola extra             | ${fmt(200)} inteira | ${fmt(100)} metade
+Trocar parmesão → mussarela | ${fmt(800)}   | ${fmt(500)}   | ${fmt(400)}
+Trocar presunto → peito de peru | ${fmt(1000)} | ${fmt(600)} | ${fmt(600)}
+Trocar presunto → calabresa | sem acréscimo
+
+REGRAS DE PORÇÃO para adicionais:
+- Pizza inteira: usar coluna "Pizza inteira"
+- Broto (4 pedaços = metade): usar coluna "Metade"
+- Meio a meio com adicional nos dois lados: usar "Pizza inteira"
+- Meio a meio com adicional só em um lado: usar "Metade"
+- Pizza 3 terços com adicional em 1 terço: usar "1 Terço"
+
+MASSA / BORDAS (não têm variação por porção):
+Massa Integral: +R$15,00 (somente pizza grande, não faz com borda recheada)
+Borda recheada Catupiry / Cream Cheese / Cheddar: +R$16,00
+Borda Vulcão Catupiry / Cream Cheese / Cheddar: +R$22,00
+Borda Vulcão Mussarela: +R$25,00
+`.trim();
+}
+
 export function getMenuText(): string {
   const categories = [...new Set(MENU.map(i => i.category))];
   let text = "";

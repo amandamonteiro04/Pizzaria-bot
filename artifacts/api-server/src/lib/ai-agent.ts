@@ -1,5 +1,5 @@
 import { openai } from "@workspace/integrations-openai-ai-server";
-import { getMenuText, MENU } from "./menu";
+import { getMenuText, getAddonPricesText, MENU } from "./menu";
 import type { Session } from "./whatsapp-sessions";
 
 const SYSTEM_PROMPT = `Você é atendente da Pizzaria La Piacenza, Guarulhos-SP. Atenda via WhatsApp.
@@ -27,7 +27,9 @@ REGRAS CRÍTICAS:
 - Aceite qualquer modificação mencionada pelo cliente sem questionar.
 - MODIFICAÇÕES EM ITENS JÁ PEDIDOS (CRÍTICO): Se o cliente já tem um item no pedido e pede modificações (ex: "sem cebola", "com milho"), use EXATAMENTE o mesmo ID que já está no pedido. NUNCA troque de variante (ex: se tem "Portuguesa 1" no pedido, não mude para "Portuguesa 2" só porque a 2 tem ervilha). Pegue a informação dos "Itens no pedido" do contexto.
 - Para pizza dois sabores ou três terços: pergunte os sabores se não foram informados.
-- Pizzas: tamanho broto (75% do valor) e inteira. Massa integral (+R$15) e bordas recheadas (+R$16 a +R$25) são opcionais — só mencione se o cliente perguntar.
+- Pizzas: tamanho broto (75% do valor) e inteira. Massa integral (+R$15, só pizza grande), bordas recheadas (+R$16 a +R$25) e adicionais pagos são opcionais — só mencione se o cliente perguntar.
+- Adicionais com acréscimo: mussarela, catupiry, parmesão/provolone, bacon, milho, alho, batata palha, ovo, peperoni, champignon, palmito, gorgonzola, mussarela de búfala, mais molho, cebola extra, trocar parmesão por mussarela, trocar presunto por peito de peru. Estes têm preço diferente por porção (pizza inteira, metade ou 1 terço). O sistema calcula o total — você não precisa mencionar os valores individuais.
+- Remoções ("sem cebola", "sem ervilha", etc.) são GRATUITAS. Trocar presunto por calabresa é GRATUITO.
 - Nunca repita o cardápio. Nunca instrua o cliente sobre como pedir.
 - Use linguagem informal e direta. Emojis com moderação.
 
@@ -58,6 +60,7 @@ export type AgentResponse = {
       name: string;
       quantity: number;
       modifications: string[];
+      addons?: Array<{ ingredient: string; portion?: "inteira" | "metade" | "terco" }>;
       notes?: string;
     }>;
     customerName?: string;
@@ -111,15 +114,36 @@ PIZZA MEIO A MEIO — REGRA ESPECIAL (CRÍTICO):
 - Em "name" coloque: "Sabor1 / Sabor2 (meio a meio)". Em "modifications" coloque ["meio a meio"].
 - Se o cliente pedir BROTO meio a meio, inclua "broto" TAMBÉM nas modifications: ["meio a meio", "broto"].
 - Exemplo normal: "pizza meio a meio mussarela e calabresa" →
-  {"id": "pizza-mussarela", "halfAndHalfWith": "pizza-calabresa-1", "name": "Mussarela / Calabresa 1 (meio a meio)", "quantity": 1, "modifications": ["meio a meio"], "notes": ""}
+  {"id": "pizza-mussarela", "halfAndHalfWith": "pizza-calabresa-1", "name": "Mussarela / Calabresa 1 (meio a meio)", "quantity": 1, "modifications": ["meio a meio"], "addons": [], "notes": ""}
 - Exemplo broto: "broto meio a meio mussarela e frango" →
-  {"id": "pizza-mussarela", "halfAndHalfWith": "pizza-frango-catupiry", "name": "Mussarela / Frango com Catupiry (meio a meio)", "quantity": 1, "modifications": ["meio a meio", "broto"], "notes": ""}
+  {"id": "pizza-mussarela", "halfAndHalfWith": "pizza-frango-catupiry", "name": "Mussarela / Frango com Catupiry (meio a meio)", "quantity": 1, "modifications": ["meio a meio", "broto"], "addons": [], "notes": ""}
 - NUNCA extraia pizza meio a meio como dois itens separados. Sempre um único item com halfAndHalfWith.
+
+ADICIONAIS PAGOS — CAMPO "addons" (CRÍTICO):
+${getAddonPricesText()}
+
+REGRAS DE EXTRAÇÃO DE ADICIONAIS:
+- Ingredientes EXTRAS pedidos pelo cliente (ex: "com catupiry", "com bacon", "mais milho") → extraia em "addons"
+  Formato: {"ingredient": "catupiry", "portion": "inteira"}
+  - "portion" padrão = "inteira" (pizza inteira, 8 pedaços)
+  - Se o cliente disser "na metade", "num lado", "só num lado" → portion: "metade"
+  - Se o cliente disser "num terço", "em 1/3" → portion: "terco"
+  - Para BROTO: o servidor automaticamente usa pricing de metade — envie portion "inteira" mesmo assim
+- "mais molho" → addons: [{"ingredient": "mais molho", "portion": "inteira"}]
+- "cebola extra" (cliente quer MAIS cebola) → addons: [{"ingredient": "cebola", "portion": "inteira"}]
+- "sem cebola" (remoção) → NÃO é addon — vai em modifications: ["sem cebola"]
+- "trocar parmesão por mussarela" → addons: [{"ingredient": "trocar parmesao mussarela", "portion": "inteira"}]
+- "trocar presunto por peito de peru" → addons: [{"ingredient": "trocar presunto peru", "portion": "inteira"}]
+- "trocar presunto por calabresa" → NÃO é addon (gratuito) → vai em modifications: ["trocar presunto por calabresa"]
+- "massa integral" → modifications: ["massa integral"] (não é addon, o servidor cobra +R$15 fixo)
+- "borda recheada de catupiry/cream cheese/cheddar" → modifications: ["borda catupiry"/"borda cream cheese"/"borda cheddar"]
+- "borda vulcão" → modifications: ["borda vulcao catupiry"/"borda vulcao mussarela"/"borda vulcao cream cheese"/"borda vulcao cheddar"]
+- Se a pizza JÁ TEM o ingrediente na descrição do sabor, NÃO é addon. Ex: Frango 2 já tem catupiry.
 
 Retorne APENAS um JSON válido (sem markdown):
 {
   "intent": "add_item" | "remove_item" | "payment" | "address" | "name" | "other",
-  "items": [{"id": "id-do-menu", "halfAndHalfWith": "id-do-segundo-sabor-ou-null", "name": "nome exato do menu", "quantity": 1, "modifications": ["sem cebola"], "notes": ""}],
+  "items": [{"id": "id-do-menu", "halfAndHalfWith": "id-do-segundo-sabor-ou-null", "name": "nome exato do menu", "quantity": 1, "modifications": ["sem cebola"], "addons": [{"ingredient": "catupiry", "portion": "inteira"}], "notes": ""}],
   "customerName": "nome se informado ou null",
   "address": "endereço completo se informado ou null",
   "paymentMethod": "dinheiro|cartão|pix ou null",

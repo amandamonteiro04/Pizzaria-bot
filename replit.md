@@ -24,7 +24,10 @@ Sistema completo de automação de pedidos via WhatsApp com IA, cálculo de taxa
 ## Key Features
 
 - Bot de WhatsApp com IA que entende linguagem natural
-- Cardápio extenso com modificações de ingredientes
+- Cardápio extenso com modificações de ingredientes (remoções gratuitas)
+- Adicionais pagos com tabela de preços por porção (inteira / metade / terço / broto)
+- Tamanho broto = 75% do preço da pizza inteira (arredondado pra cima)
+- Pizza meio a meio usa o preço do sabor mais caro
 - Cálculo de taxa de entrega via geocoding (Nominatim/OpenStreetMap)
 - Impressão na impressora térmica (ESC/POS via lp/lpr)
 - Painel web em tempo real com simulador de WhatsApp
@@ -45,15 +48,36 @@ Sistema completo de automação de pedidos via WhatsApp com IA, cálculo de taxa
 
 ## Delivery Rates
 
-| Distância | Taxa |
-|-----------|------|
-| Até 2 km  | R$ 3,00 |
-| Até 4 km  | R$ 5,00 |
-| Até 6 km  | R$ 7,00 |
-| Até 8 km  | R$ 9,00 |
-| Até 10 km | R$ 12,00 |
-| Até 15 km | R$ 15,00 |
-| Até 20 km | R$ 20,00 |
+Taxa calculada por faixa de distância a partir da pizzaria (coordenadas: -23.4475706, -46.5244237).
+Faixas de 0,5 km: 1 km=R$5, 1,5 km=R$6, 2 km=R$7, ..., 5 km=R$13 (teto).
+
+## Addon Pricing (adicionais pagos)
+
+Calculados em `artifacts/api-server/src/lib/menu.ts` → `calculateAddonPrice()`.
+A IA extrai addons no campo `addons: [{ingredient, portion}]`.
+O servidor calcula o preço conforme porção e se é broto (broto usa preço de "metade"):
+
+| Ingrediente            | Inteira | Metade | Terço |
+|------------------------|---------|--------|-------|
+| Mussarela              | R$11    | R$6    | R$4   |
+| Catupiry               | R$12    | R$6    | R$5   |
+| Parmesão / Provolone   | R$8     | R$5    | R$4   |
+| Bacon                  | R$11    | R$6    | R$4   |
+| Milho / Alho / Batata / Ovo | R$9 | R$5   | R$3   |
+| Peperoni / Gorgonzola  | R$14    | R$8    | R$6   |
+| Champignon             | R$9     | R$5    | R$4   |
+| Palmito                | R$11    | R$6    | R$4   |
+| Mussarela de Búfala    | R$20    | R$12   | R$8   |
+| Mais molho             | R$1     | R$1    | R$1   |
+| Cebola extra           | R$2     | R$1    | R$1   |
+| Trocar parmesão→mussarela | R$8  | R$5    | R$4   |
+| Trocar presunto→peito de peru | R$10 | R$6 | R$6  |
+
+Adicionais fixos (não variam por porção):
+- Massa integral: +R$15 (só pizza grande, não combina com borda recheada)
+- Borda recheada (catupiry/cream cheese/cheddar): +R$16
+- Borda Vulcão (catupiry/cream cheese/cheddar): +R$22
+- Borda Vulcão mussarela: +R$25
 
 ## WhatsApp Integration
 

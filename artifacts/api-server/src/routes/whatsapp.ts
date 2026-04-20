@@ -6,8 +6,8 @@ import { getOrCreateSession, updateSession, resetSession, getAllSessions } from 
 import { processMessage } from "../lib/ai-agent";
 import { calculateDeliveryFee } from "../lib/delivery";
 import { printOrder } from "../lib/thermal-printer";
-import { MENU } from "../lib/menu";
-import type { MenuItem } from "../lib/menu";
+import { MENU, calculateAddonPrice } from "../lib/menu";
+import type { MenuItem, AddonPortion } from "../lib/menu";
 import type { OrderItem } from "@workspace/db";
 
 const router = Router();
@@ -392,30 +392,63 @@ router.post("/whatsapp/webhook", async (req, res) => {
           || /\bbroto\b/i.test(extracted.notes ?? "")
           || /\bbroto\b/i.test(message);
         // Broto = 75% do preço da pizza inteira (arredondado para CIMA ao real inteiro mais próximo)
-        const rawPrice = isBroto ? Math.ceil(menuItem.price * 0.75 / 100) * 100 : menuItem.price;
+        let rawPrice = isBroto ? Math.ceil(menuItem.price * 0.75 / 100) * 100 : menuItem.price;
+
+        // Adicionais fixos por modificação (massa integral, bordas)
+        for (const mod of mods) {
+          const ml = mod.toLowerCase();
+          if (/massa integral/i.test(ml)) rawPrice += 1500;
+          else if (/borda vulcao mussarela/i.test(ml)) rawPrice += 2500;
+          else if (/borda vulcao/i.test(ml)) rawPrice += 2200;
+          else if (/borda/i.test(ml)) rawPrice += 1600;
+        }
+
+        // Adicionais pagos por ingrediente (porção variável)
+        const addonModLabels: string[] = [];
+        for (const addon of extracted.addons ?? []) {
+          const portion: AddonPortion = (addon.portion as AddonPortion) || "inteira";
+          const addonPrice = calculateAddonPrice(addon.ingredient, portion, isBroto);
+          if (addonPrice > 0) rawPrice += addonPrice;
+          // Gera o label legível para o ticket
+          const ingLower = addon.ingredient.toLowerCase();
+          let label: string;
+          if (ingLower === "trocar parmesao mussarela") label = "trocar parmesão por mussarela";
+          else if (ingLower === "trocar presunto peru") label = "trocar presunto por peito de peru";
+          else if (ingLower === "mais molho") label = "mais molho";
+          else label = `com ${addon.ingredient}`;
+          addonModLabels.push(label);
+        }
+
+        // Merge addon labels into modifications so they appear on the ticket
+        // Avoid duplicates (AI might still list "com X" in mods AND addons)
+        const seen = new Set(mods.map(m => m.toLowerCase()));
+        const uniqueAddonLabels = addonModLabels.filter(l => !seen.has(l.toLowerCase()));
+        const allMods = [...mods, ...uniqueAddonLabels];
+
         const orderItem: OrderItem = {
           name: menuItem.name,
           quantity: extracted.quantity || 1,
           unitPrice: rawPrice,
-          modifications: mods,
+          modifications: allMods,
           notes: extracted.notes,
         };
 
         if (existingIndex >= 0) {
           const existing = updatedItems[existingIndex];
           const existingMods = existing.modifications || [];
-          const newMods = mods;
+          // Use allMods (includes addon labels) for comparison
+          const newMods = orderItem.modifications || [];
 
           if (newMods.length > 0 && existingMods.length === 0) {
-            // Cliente está modificando um item já adicionado sem mods — mescla as modificações
+            // Cliente está modificando um item já adicionado sem mods — mescla mods e preço
             updatedItems[existingIndex] = {
               ...existing,
+              unitPrice: orderItem.unitPrice, // updated price with addons
               modifications: newMods,
               notes: orderItem.notes || existing.notes,
             };
           } else if (newMods.length > 0 && existingMods.length > 0) {
-            // Item já tem mods — cliente quer uma nova versão diferente do mesmo item
-            // Verificar se as mods são iguais (duplicata) ou diferentes (item separado)
+            // Item já tem mods — verifica se são iguais (duplicata) ou diferentes (item separado)
             const isSameMod = newMods.every(m => existingMods.includes(m));
             if (isSameMod) {
               // Mesmas modificações — aumenta quantidade
