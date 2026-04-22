@@ -124,9 +124,10 @@ export const MENU: MenuItem[] = [
   { id: "esfiha-queijo-temperado", name: "Esfiha Queijo Temperado", category: "Esfihas", price: 1100, description: "Queijo branco e salsinha.", defaultIngredients: ["queijo branco", "salsinha"] },
   { id: "esfiha-especial-i", name: "Esfiha Especial I", category: "Esfihas", price: 1200, description: "2 ingredientes (exceto camarão, bacalhau, carne seca, pepperoni e aliche)." },
   { id: "esfiha-especial-ii", name: "Esfiha Especial II", category: "Esfihas", price: 1600, description: "2 a 4 ingredientes (incluindo camarão e bacalhau)." },
-  { id: "esfiha-doce", name: "Esfiha Doce", category: "Esfihas", price: 1500, description: "Mesmos sabores das pizzas doces." },
+  { id: "esfiha-doce", name: "Esfiha Doce", category: "Esfihas", price: 1500, description: "Mesmos sabores das pizzas doces (brigadeiro, beijinho, banana, romeu e julieta, prestígio, mineirinha, M&M's, bombom, banana caramelizada)." },
   { id: "esfiha-chocolate-leite", name: "Esfiha Chocolate ao Leite", category: "Esfihas", price: 1700, description: "Chocolate ao leite com morango fatiado.", defaultIngredients: ["chocolate ao leite", "morango fatiado"] },
   { id: "esfiha-chocolate-avela", name: "Esfiha Chocolate com Avelã", category: "Esfihas", price: 1700, description: "Chocolate com avelã com morango fatiado ou confete.", defaultIngredients: ["chocolate com avelã", "morango ou confete"] },
+  { id: "esfiha-pistache", name: "Esfiha de Pistache", category: "Esfihas", price: 1700, description: "Pistache." },
 
   // PORÇÕES
   { id: "porcao-frango-passarinho", name: "Frango à Passarinho", category: "Porções", price: 6700, description: "Salpicado no alho frito com 3 pães sírio e 1 maionese." },

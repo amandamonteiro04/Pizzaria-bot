@@ -43,7 +43,10 @@ MAPEAMENTO DE NOMES (CRÍTICO — siga à risca):
 - "sardinha" sozinha = Pizza Sardinha 1 (id: pizza-sardinha-1)
 - "lombo" sozinho = Pizza Lombo 1 (id: pizza-lombo-1)
 - "rúcula" sozinha = Pizza Rúcula 1 (id: pizza-rucula-1)
-- "esfiha de brigadeiro/beijinho/banana/romeu e julieta/prestígio/mineirinha/chocolate/M&M's/bombom" = Esfiha Doce (id: esfiha-doce) — o sabor fica como modificação
+- "esfiha de chocolate ao leite" = Esfiha Chocolate ao Leite (id: esfiha-chocolate-leite, R$17)
+- "esfiha de chocolate com avelã" = Esfiha Chocolate com Avelã (id: esfiha-chocolate-avela, R$17)
+- "esfiha de pistache" = Esfiha de Pistache (id: esfiha-pistache, R$17)
+- "esfiha de brigadeiro/beijinho/banana/romeu e julieta/prestígio/mineirinha/M&M's/bombom" = Esfiha Doce (id: esfiha-doce, R$15) — o sabor fica como modificação
 - Se o cliente mencionar um nome que existe EXATO no cardápio, use ESSE item — não use outro item que contenha esse nome como ingrediente.
 
 CARDÁPIO COMPLETO:
@@ -110,14 +113,22 @@ REGRAS DE MAPEAMENTO (OBRIGATÓRIO):
 - SEMPRE use o ID exato do item mais simples que corresponde ao nome dito. Nunca assuma um item composto se o cliente disse apenas o nome base.
 
 ESFIHA DOCE — REGRA ESPECIAL:
-A Esfiha Doce (id="esfiha-doce") tem os mesmos sabores das pizzas doces. Quando o cliente pedir "esfiha de X" onde X é um sabor doce, use id="esfiha-doce" e coloque o sabor em "modifications".
+A Esfiha Doce (id="esfiha-doce", R$15) tem os sabores das pizzas doces comuns. Porém alguns sabores têm item PRÓPRIO no cardápio com preço diferente — use ESSES IDs específicos:
+- "esfiha de chocolate ao leite" → id="esfiha-chocolate-leite" (R$17,00)
+- "esfiha de chocolate com avelã" → id="esfiha-chocolate-avela" (R$17,00)
+- "esfiha de pistache" → id="esfiha-pistache" (R$17,00)
+- NUNCA use id="esfiha-doce" para chocolate ou pistache — esses têm ID próprio.
+
+Para os demais sabores doces, use id="esfiha-doce" com o sabor em "modifications":
 - "esfiha de brigadeiro" → {"id": "esfiha-doce", "name": "Esfiha Doce", "modifications": ["brigadeiro"], ...}
 - "esfiha de beijinho" → {"id": "esfiha-doce", "modifications": ["beijinho"], ...}
 - "esfiha de banana" → {"id": "esfiha-doce", "modifications": ["banana"], ...}
 - "esfiha de romeu e julieta" → {"id": "esfiha-doce", "modifications": ["romeu e julieta"], ...}
 - "esfiha de prestígio" → {"id": "esfiha-doce", "modifications": ["prestígio"], ...}
 - "esfiha de mineirinha" → {"id": "esfiha-doce", "modifications": ["mineirinha"], ...}
-- Outros sabores doces: chocolate ao leite, chocolate com avelã, chocolate duo, banana caramelizada, M&M's, bombom — todos usam id="esfiha-doce" com o sabor em modifications.
+- "esfiha de banana caramelizada" → {"id": "esfiha-doce", "modifications": ["banana caramelizada"], ...}
+- "esfiha de M&M's" / "esfiha de confete" → {"id": "esfiha-doce", "modifications": ["M&M's"], ...}
+- "esfiha de bombom" → {"id": "esfiha-doce", "modifications": ["bombom"], ...}
 
 PIZZA MEIO A MEIO — REGRA ESPECIAL (CRÍTICO):
 - Pizza meio a meio = UMA pizza com dois sabores. Deve ser extraída como UM ÚNICO item, quantity=1.

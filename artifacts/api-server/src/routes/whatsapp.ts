@@ -36,7 +36,7 @@ const NAME_TO_ID: Record<string, string> = {
   "pizza camarao": "pizza-camarao-1",
   "bacalhau": "pizza-bacalhau-1",
   "pizza bacalhau": "pizza-bacalhau-1",
-  // esfihas doces — mapeadas para esfiha-doce (sabor fica em modifications)
+  // esfihas doces genéricas — mapeadas para esfiha-doce (sabor fica em modifications)
   "esfiha de brigadeiro": "esfiha-doce",
   "esfiha brigadeiro": "esfiha-doce",
   "esfiha de beijinho": "esfiha-doce",
@@ -45,11 +45,19 @@ const NAME_TO_ID: Record<string, string> = {
   "esfiha de prestígio": "esfiha-doce",
   "esfiha prestigio": "esfiha-doce",
   "esfiha de mineirinha": "esfiha-doce",
-  "esfiha de chocolate": "esfiha-doce",
   "esfiha de romeu e julieta": "esfiha-doce",
   "esfiha romeu e julieta": "esfiha-doce",
   "esfiha de mms": "esfiha-doce",
   "esfiha de bombom": "esfiha-doce",
+  // esfihas doces com ID próprio (preço R$17)
+  "esfiha de chocolate ao leite": "esfiha-chocolate-leite",
+  "esfiha chocolate ao leite": "esfiha-chocolate-leite",
+  "esfiha de chocolate com avela": "esfiha-chocolate-avela",
+  "esfiha de chocolate com avelã": "esfiha-chocolate-avela",
+  "esfiha chocolate com avelã": "esfiha-chocolate-avela",
+  "esfiha de chocolate": "esfiha-chocolate-leite",
+  "esfiha de pistache": "esfiha-pistache",
+  "esfiha pistache": "esfiha-pistache",
 };
 
 function findMenuItem(extractedId: string | undefined, extractedName: string, modifications: string[]): MenuItem | undefined {
@@ -343,6 +351,9 @@ router.post("/whatsapp/webhook", async (req, res) => {
   const { extractedData } = agentResponse;
 
   // Process items
+  // Snapshot BEFORE this message — used to decide merge vs new-item.
+  // Items added during this loop iteration must NEVER merge with each other.
+  const previousItems = [...session.items];
   let updatedItems = [...session.items];
   let subtotal = session.subtotal;
 
@@ -390,14 +401,15 @@ router.post("/whatsapp/webhook", async (req, res) => {
       if (menuItem) {
         const mods = extracted.modifications || [];
 
-        // Busca exata pelo nome do item
-        let existingIndex = updatedItems.findIndex(i => i.name === menuItem.name);
+        // Busca exata pelo nome do item — usa APENAS itens de mensagens ANTERIORES
+        // (previousItems) para evitar que dois itens do mesmo pedido se mesclem entre si.
+        let existingIndex = previousItems.findIndex(i => i.name === menuItem.name);
 
         // Fallback: se não achou pelo nome exato mas há modificações (AI pode ter trocado a variante),
         // tenta encontrar um item no pedido com o mesmo "nome base" (sem número da variante)
         if (existingIndex === -1 && mods.length > 0) {
           const baseName = menuItem.name.replace(/\s+\d+$/, "").toLowerCase();
-          const fuzzyIdx = updatedItems.findIndex(i => i.name.replace(/\s+\d+$/, "").toLowerCase() === baseName);
+          const fuzzyIdx = previousItems.findIndex(i => i.name.replace(/\s+\d+$/, "").toLowerCase() === baseName);
           if (fuzzyIdx >= 0) existingIndex = fuzzyIdx;
         }
         // Detecta broto nas modificações, nome, notas OU na mensagem original do cliente
