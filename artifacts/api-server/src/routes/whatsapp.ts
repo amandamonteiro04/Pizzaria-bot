@@ -36,6 +36,20 @@ const NAME_TO_ID: Record<string, string> = {
   "pizza camarao": "pizza-camarao-1",
   "bacalhau": "pizza-bacalhau-1",
   "pizza bacalhau": "pizza-bacalhau-1",
+  // esfihas doces — mapeadas para esfiha-doce (sabor fica em modifications)
+  "esfiha de brigadeiro": "esfiha-doce",
+  "esfiha brigadeiro": "esfiha-doce",
+  "esfiha de beijinho": "esfiha-doce",
+  "esfiha beijinho": "esfiha-doce",
+  "esfiha de banana": "esfiha-doce",
+  "esfiha de prestígio": "esfiha-doce",
+  "esfiha prestigio": "esfiha-doce",
+  "esfiha de mineirinha": "esfiha-doce",
+  "esfiha de chocolate": "esfiha-doce",
+  "esfiha de romeu e julieta": "esfiha-doce",
+  "esfiha romeu e julieta": "esfiha-doce",
+  "esfiha de mms": "esfiha-doce",
+  "esfiha de bombom": "esfiha-doce",
 };
 
 function findMenuItem(extractedId: string | undefined, extractedName: string, modifications: string[]): MenuItem | undefined {
@@ -436,36 +450,46 @@ router.post("/whatsapp/webhook", async (req, res) => {
         if (existingIndex >= 0) {
           const existing = updatedItems[existingIndex];
           const existingMods = existing.modifications || [];
-          // Use allMods (includes addon labels) for comparison
           const newMods = orderItem.modifications || [];
 
-          if (newMods.length > 0 && existingMods.length === 0) {
-            // Cliente está modificando um item já adicionado sem mods — mescla mods e preço
-            updatedItems[existingIndex] = {
-              ...existing,
-              unitPrice: orderItem.unitPrice, // updated price with addons
-              modifications: newMods,
-              notes: orderItem.notes || existing.notes,
-            };
-          } else if (newMods.length > 0 && existingMods.length > 0) {
-            // Item já tem mods — verifica se são iguais (duplicata) ou diferentes (item separado)
-            const isSameMod = newMods.every(m => existingMods.includes(m));
-            if (isSameMod) {
-              // Mesmas modificações — aumenta quantidade
-              updatedItems[existingIndex] = {
-                ...existing,
-                quantity: (existing.quantity || 1) + (orderItem.quantity || 1),
-              };
-            } else {
-              // Mods diferentes — segundo item com personalização diferente
-              updatedItems.push(orderItem);
-            }
-          } else {
+          if (newMods.length === 0) {
             // Sem novas modificações — aumenta quantidade
             updatedItems[existingIndex] = {
               ...existing,
               quantity: (existing.quantity || 1) + (orderItem.quantity || 1),
             };
+          } else {
+            // Verifica se as mods são idênticas às existentes (cliente pediu a mesma pizza de novo)
+            const allNewAlreadyExist = newMods.every(m =>
+              existingMods.some(e => e.toLowerCase() === m.toLowerCase())
+            );
+            if (allNewAlreadyExist && existingMods.length > 0) {
+              // Duplicata exata — aumenta quantidade
+              updatedItems[existingIndex] = {
+                ...existing,
+                quantity: (existing.quantity || 1) + (orderItem.quantity || 1),
+              };
+            } else {
+              // Mods novas (ou item sem mods) — mescla incrementalmente
+              // Preço incremental = somente o custo dos novos mods/addons (sem o preço base)
+              const basePizzaPrice = isBroto
+                ? Math.ceil(menuItem.price * 0.75 / 100) * 100
+                : menuItem.price;
+              const priceIncrement = rawPrice - basePizzaPrice;
+              // Acumula mods sem duplicar
+              const mergedMods = [...existingMods];
+              for (const m of newMods) {
+                if (!mergedMods.some(e => e.toLowerCase() === m.toLowerCase())) {
+                  mergedMods.push(m);
+                }
+              }
+              updatedItems[existingIndex] = {
+                ...existing,
+                unitPrice: existing.unitPrice + priceIncrement,
+                modifications: mergedMods,
+                notes: orderItem.notes || existing.notes,
+              };
+            }
           }
         } else {
           updatedItems.push(orderItem);

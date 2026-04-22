@@ -43,6 +43,7 @@ MAPEAMENTO DE NOMES (CRÍTICO — siga à risca):
 - "sardinha" sozinha = Pizza Sardinha 1 (id: pizza-sardinha-1)
 - "lombo" sozinho = Pizza Lombo 1 (id: pizza-lombo-1)
 - "rúcula" sozinha = Pizza Rúcula 1 (id: pizza-rucula-1)
+- "esfiha de brigadeiro/beijinho/banana/romeu e julieta/prestígio/mineirinha/chocolate/M&M's/bombom" = Esfiha Doce (id: esfiha-doce) — o sabor fica como modificação
 - Se o cliente mencionar um nome que existe EXATO no cardápio, use ESSE item — não use outro item que contenha esse nome como ingrediente.
 
 CARDÁPIO COMPLETO:
@@ -107,6 +108,16 @@ REGRAS DE MAPEAMENTO (OBRIGATÓRIO):
 - "lombo" → id="pizza-lombo-1"
 - "rúcula" → id="pizza-rucula-1"
 - SEMPRE use o ID exato do item mais simples que corresponde ao nome dito. Nunca assuma um item composto se o cliente disse apenas o nome base.
+
+ESFIHA DOCE — REGRA ESPECIAL:
+A Esfiha Doce (id="esfiha-doce") tem os mesmos sabores das pizzas doces. Quando o cliente pedir "esfiha de X" onde X é um sabor doce, use id="esfiha-doce" e coloque o sabor em "modifications".
+- "esfiha de brigadeiro" → {"id": "esfiha-doce", "name": "Esfiha Doce", "modifications": ["brigadeiro"], ...}
+- "esfiha de beijinho" → {"id": "esfiha-doce", "modifications": ["beijinho"], ...}
+- "esfiha de banana" → {"id": "esfiha-doce", "modifications": ["banana"], ...}
+- "esfiha de romeu e julieta" → {"id": "esfiha-doce", "modifications": ["romeu e julieta"], ...}
+- "esfiha de prestígio" → {"id": "esfiha-doce", "modifications": ["prestígio"], ...}
+- "esfiha de mineirinha" → {"id": "esfiha-doce", "modifications": ["mineirinha"], ...}
+- Outros sabores doces: chocolate ao leite, chocolate com avelã, chocolate duo, banana caramelizada, M&M's, bombom — todos usam id="esfiha-doce" com o sabor em modifications.
 
 PIZZA MEIO A MEIO — REGRA ESPECIAL (CRÍTICO):
 - Pizza meio a meio = UMA pizza com dois sabores. Deve ser extraída como UM ÚNICO item, quantity=1.
