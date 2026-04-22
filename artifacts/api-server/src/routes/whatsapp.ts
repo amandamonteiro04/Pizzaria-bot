@@ -401,6 +401,20 @@ router.post("/whatsapp/webhook", async (req, res) => {
       if (menuItem) {
         const mods = extracted.modifications || [];
 
+        // Items com identityMods=true (ex: Esfiha Especial) têm mods que definem o produto —
+        // cada pedido desses é sempre um item separado, nunca mesclado com outro igual.
+        if (menuItem.identityMods) {
+          const orderItem: OrderItem = {
+            name: menuItem.name,
+            quantity: extracted.quantity || 1,
+            unitPrice: menuItem.price,
+            modifications: extracted.modifications || [],
+            notes: extracted.notes,
+          };
+          updatedItems.push(orderItem);
+          continue;
+        }
+
         // Busca exata pelo nome do item — usa APENAS itens de mensagens ANTERIORES
         // (previousItems) para evitar que dois itens do mesmo pedido se mesclem entre si.
         let existingIndex = previousItems.findIndex(i => i.name === menuItem.name);
