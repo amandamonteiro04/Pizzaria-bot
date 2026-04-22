@@ -463,10 +463,24 @@ router.post("/whatsapp/webhook", async (req, res) => {
         // Avoid duplicates (AI might still list "com X" in mods AND addons)
         const seen = new Set(mods.map(m => m.toLowerCase()));
         const uniqueAddonLabels = addonModLabels.filter(l => !seen.has(l.toLowerCase()));
-        const allMods = [...mods, ...uniqueAddonLabels];
+        let allMods = [...mods, ...uniqueAddonLabels];
+
+        // Calzone personalizado: quando uma pizza tem "calzone" nas mods,
+        // renomeia para "Calzone de X" e remove "calzone" da lista de mods visíveis.
+        let displayName = menuItem.name;
+        const calzoneIdx = allMods.findIndex(m => m.toLowerCase() === "calzone");
+        if (calzoneIdx >= 0 && menuItem.category.startsWith("Pizza")) {
+          // Usa o nome extraído pela AI se vier como "Calzone de ...", senão constrói a partir do nome da pizza
+          if (extracted.name?.toLowerCase().startsWith("calzone")) {
+            displayName = extracted.name;
+          } else {
+            displayName = `Calzone de ${menuItem.name}`;
+          }
+          allMods = allMods.filter((_, i) => i !== calzoneIdx);
+        }
 
         const orderItem: OrderItem = {
-          name: menuItem.name,
+          name: displayName,
           quantity: extracted.quantity || 1,
           unitPrice: rawPrice,
           modifications: allMods,

@@ -49,6 +49,8 @@ MAPEAMENTO DE NOMES (CRÍTICO — siga à risca):
 - "esfiha de brigadeiro/beijinho/banana/romeu e julieta/prestígio/mineirinha/M&M's/bombom" = Esfiha Doce (id: esfiha-doce, R$15) — o sabor fica como modificação
 - "esfiha de frango com catupiry", "esfiha de frango", "esfiha de calabresa com queijo" ou qualquer combo sem ID próprio → Esfiha Especial I (id: esfiha-especial-i, R$12) ou Especial II se incluir camarão/bacalhau (R$16) — ingredientes ficam em modificações
 - CONTEXTO DE ESFIHA: se o cliente já veio pedindo esfihas ou a conversa é sobre esfihas, "uma de X" sem especificar pizza = esfiha, não pizza
+- CALZONE: "calzone simples" → id: calzone-simples | "calzone suplê/suple" → id: calzone-suple | "calzone de [outro sabor]" → use o ID da pizza correspondente + inclua "calzone" nas modifications (ex: "calzone de calabresa" → id: pizza-calabresa-1, modifications: ["calzone"])
+- Ao CONFIRMAR um calzone personalizado para o cliente, diga apenas "Calzone de [sabor]" — não liste "calzone" como modificação separada e não mostre o nome da pizza base entre parênteses.
 - Se o cliente mencionar um nome que existe EXATO no cardápio, use ESSE item — não use outro item que contenha esse nome como ingrediente.
 
 CARDÁPIO COMPLETO:
@@ -133,6 +135,16 @@ REGRAS DE MAPEAMENTO (OBRIGATÓRIO):
 - "lombo" → id="pizza-lombo-1"
 - "rúcula" → id="pizza-rucula-1"
 - SEMPRE use o ID exato do item mais simples que corresponde ao nome dito. Nunca assuma um item composto se o cliente disse apenas o nome base.
+
+CALZONE — REGRA ESPECIAL (CRÍTICO):
+- "calzone simples" → id="calzone-simples" (preço fixo R$71)
+- "calzone suplê" / "calzone suple" → id="calzone-suple" (preço fixo R$72,50)
+- "calzone de [qualquer outro sabor]" → use o ID da PIZZA correspondente + inclua "calzone" em modifications
+  Exemplos:
+  - "calzone de calabresa" → {"id": "pizza-calabresa-1", "name": "Calzone de Calabresa", "modifications": ["calzone"], ...}
+  - "calzone de frango com catupiry" → {"id": "pizza-frango-2", "name": "Calzone de Frango com Catupiry", "modifications": ["calzone"], ...}
+  - "calzone de portuguesa" → {"id": "pizza-portuguesa-1", "name": "Calzone de Portuguesa", "modifications": ["calzone"], ...}
+  O servidor detecta "calzone" nas modifications e exibe corretamente com o preço da pizza.
 
 ESFIHA DOCE — REGRA ESPECIAL:
 A Esfiha Doce (id="esfiha-doce", R$15) tem os sabores das pizzas doces comuns. Porém alguns sabores têm item PRÓPRIO no cardápio com preço diferente — use ESSES IDs específicos:
