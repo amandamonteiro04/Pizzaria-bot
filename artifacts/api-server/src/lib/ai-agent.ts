@@ -47,6 +47,8 @@ MAPEAMENTO DE NOMES (CRÍTICO — siga à risca):
 - "esfiha de chocolate com avelã" = Esfiha Chocolate com Avelã (id: esfiha-chocolate-avela, R$17)
 - "esfiha de pistache" = Esfiha de Pistache (id: esfiha-pistache, R$17)
 - "esfiha de brigadeiro/beijinho/banana/romeu e julieta/prestígio/mineirinha/M&M's/bombom" = Esfiha Doce (id: esfiha-doce, R$15) — o sabor fica como modificação
+- "esfiha de frango com catupiry", "esfiha de frango", "esfiha de calabresa com queijo" ou qualquer combo sem ID próprio → Esfiha Especial I (id: esfiha-especial-i, R$12) ou Especial II se incluir camarão/bacalhau (R$16) — ingredientes ficam em modificações
+- CONTEXTO DE ESFIHA: se o cliente já veio pedindo esfihas ou a conversa é sobre esfihas, "uma de X" sem especificar pizza = esfiha, não pizza
 - Se o cliente mencionar um nome que existe EXATO no cardápio, use ESSE item — não use outro item que contenha esse nome como ingrediente.
 
 CARDÁPIO COMPLETO:
@@ -92,10 +94,30 @@ export async function processMessage(
 
   const menuIds = MENU.map(m => `id="${m.id}" nome="${m.name}" categoria="${m.category}"`).join("\n");
 
+  // Inclui as últimas 6 msgs do histórico para dar contexto ao extrator
+  const recentHistory = session.history.slice(-6).map(h => `${h.role === "user" ? "Cliente" : "Atendente"}: ${h.content}`).join("\n");
+
   const extractionPrompt = `Você extrai informações estruturadas de mensagens de pedidos de pizza.
 Mensagem do cliente: "${userMessage}"
 Estado atual da sessão: ${session.state}
 Itens já no pedido: ${JSON.stringify(session.items.map(i => i.name))}
+Histórico recente da conversa:
+${recentHistory || "(nenhum)"}
+
+CONTEXTO CRÍTICO — CATEGORIA DO PEDIDO:
+- Se o histórico mostra que o cliente veio pedindo ESFIHAS (ex: "quero esfihas", "quero esfiha de X"), e o cliente agora diz "uma de Y" ou "mais uma de Y" sem especificar "pizza", trate TODOS como ESFIHAS.
+- Da mesma forma, se os itens já no pedido são predominantemente esfihas, "uma de X" deve ser uma esfiha.
+- Só extraia como PIZZA se o cliente mencionar explicitamente "pizza" ou se não há nenhum contexto de esfiha.
+
+ESFIHAS — MAPEAMENTO DE SABORES PERSONALIZADOS:
+As esfihas do cardápio têm sabores fixos (atum, calabresa, carne, catupiry, queijo, doce, chocolate, pistache).
+Se o cliente pede uma esfiha com ingredientes que NÃO correspondem a um ID de esfiha existente (ex: "de frango com catupiry", "de calabresa com queijo"), use:
+- id="esfiha-especial-i" (2 ingredientes, exceto camarão/bacalhau) — coloque os ingredientes em modifications
+- id="esfiha-especial-ii" (incluindo camarão ou bacalhau) — coloque os ingredientes em modifications
+Exemplos:
+- "uma de frango com catupiry" (contexto esfiha) → {"id": "esfiha-especial-i", "name": "Esfiha Especial I", "modifications": ["frango", "catupiry"], ...}
+- "uma de frango" (contexto esfiha, mas frango não é ingrediente de esfiha simples) → {"id": "esfiha-especial-i", "name": "Esfiha Especial I", "modifications": ["frango"], ...}
+- "uma de carne" (contexto esfiha) → {"id": "esfiha-carne", "name": "Esfiha de Carne", ...} ← IDs diretos têm prioridade quando existem
 
 LISTA COMPLETA DE IDs DO CARDÁPIO:
 ${menuIds}
