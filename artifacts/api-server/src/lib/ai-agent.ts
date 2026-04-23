@@ -55,7 +55,7 @@ MAPEAMENTO DE NOMES (CRÍTICO — siga à risca):
 - "esfiha de chocolate com avelã" = Esfiha Chocolate com Avelã (id: esfiha-chocolate-avela, R$17)
 - "esfiha de pistache" = Esfiha de Pistache (id: esfiha-pistache, R$17)
 - "esfiha de brigadeiro/beijinho/banana/romeu e julieta/prestígio/mineirinha/M&M's/bombom" = Esfiha Doce (id: esfiha-doce, R$15) — o sabor fica como modificação
-- "esfiha de frango com catupiry", "esfiha de frango", "esfiha de calabresa com queijo" ou qualquer combo sem ID próprio → Esfiha Especial I (id: esfiha-especial-i, R$12) ou Especial II se incluir camarão/bacalhau (R$16) — ingredientes ficam em modificações
+- "esfiha de frango com catupiry", "esfiha de frango", "esfiha de calabresa com queijo" ou qualquer combo sem ID próprio → Esfiha Especial I (id: esfiha-especial-i, R$12) se tiver 1-2 ingredientes (exceto camarão/bacalhau); Esfiha Especial II (id: esfiha-especial-ii, R$16) se tiver 3 ou mais ingredientes OU incluir camarão/bacalhau. Margherita (mussarela + tomate + manjericão = 3 ingredientes) → Especial II. Ingredientes ficam em modificações.
 - CONTEXTO DE ESFIHA: se o cliente já veio pedindo esfihas ou a conversa é sobre esfihas, "uma de X" sem especificar pizza = esfiha, não pizza
 - CALZONE: "calzone simples" → id: calzone-simples | "calzone suplê/suple" → id: calzone-suple | "calzone de [outro sabor]" → use o ID da pizza correspondente + inclua "calzone" nas modifications (ex: "calzone de calabresa" → id: pizza-calabresa-1, modifications: ["calzone"])
 - Ao CONFIRMAR um calzone personalizado para o cliente, diga apenas "Calzone de [sabor]" — não liste "calzone" como modificação separada e não mostre o nome da pizza base entre parênteses.
@@ -134,11 +134,15 @@ CONTEXTO CRÍTICO — CATEGORIA DO PEDIDO:
 ESFIHAS — MAPEAMENTO DE SABORES PERSONALIZADOS:
 As esfihas do cardápio têm sabores fixos (atum, calabresa, carne, catupiry, queijo, doce, chocolate, pistache).
 Se o cliente pede uma esfiha com ingredientes que NÃO correspondem a um ID de esfiha existente (ex: "de frango com catupiry", "de calabresa com queijo"), use:
-- id="esfiha-especial-i" (2 ingredientes, exceto camarão/bacalhau) — coloque os ingredientes em modifications
-- id="esfiha-especial-ii" (incluindo camarão ou bacalhau) — coloque os ingredientes em modifications
+- id="esfiha-especial-i" (1 ou 2 ingredientes, exceto camarão/bacalhau) — coloque os ingredientes em modifications
+- id="esfiha-especial-ii" (3 ou mais ingredientes, OU incluindo camarão/bacalhau) — coloque os ingredientes em modifications
+REGRA CRÍTICA: conte os ingredientes do pedido. Se forem 3 ou mais → sempre esfiha-especial-ii, independente de serem ingredientes simples.
 Exemplos:
-- "uma de frango com catupiry" (contexto esfiha) → {"id": "esfiha-especial-i", "name": "Esfiha Especial I", "modifications": ["frango", "catupiry"], ...}
-- "uma de frango" (contexto esfiha, mas frango não é ingrediente de esfiha simples) → {"id": "esfiha-especial-i", "name": "Esfiha Especial I", "modifications": ["frango"], ...}
+- "uma de frango com catupiry" (2 ingredientes) → {"id": "esfiha-especial-i", "name": "Esfiha Especial I", "modifications": ["frango", "catupiry"], ...}
+- "uma de frango" (1 ingrediente) → {"id": "esfiha-especial-i", "name": "Esfiha Especial I", "modifications": ["frango"], ...}
+- "uma de margherita" (3 ingredientes: mussarela + tomate + manjericão) → {"id": "esfiha-especial-ii", "name": "Esfiha Especial II", "modifications": ["mussarela", "tomate", "manjericão"], ...}
+- "uma de frango com catupiry e bacon" (3 ingredientes) → {"id": "esfiha-especial-ii", "name": "Esfiha Especial II", "modifications": ["frango", "catupiry", "bacon"], ...}
+- "uma de camarão com catupiry" (camarão) → {"id": "esfiha-especial-ii", "name": "Esfiha Especial II", "modifications": ["camarão", "catupiry"], ...}
 - "uma de carne" (contexto esfiha) → {"id": "esfiha-carne", "name": "Esfiha de Carne", ...} ← IDs diretos têm prioridade quando existem
 
 LISTA COMPLETA DE IDs DO CARDÁPIO:
