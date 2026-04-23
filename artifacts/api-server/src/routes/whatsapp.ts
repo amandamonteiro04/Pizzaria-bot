@@ -406,7 +406,8 @@ async function handleWebhook(phone: string, message: string, req: import("expres
   if (session.address) {
     contextInfo += `\nEndereço: ${session.address}`;
     contextInfo += `\nTaxa de entrega: R$${(session.deliveryFee / 100).toFixed(2)}`;
-    contextInfo += `\nTotal: R$${((session.subtotal + session.deliveryFee) / 100).toFixed(2)}`;
+    const sessionTotal = ((session.subtotal + session.deliveryFee) / 100).toFixed(2).replace(".", ",");
+    contextInfo += `\nTOTAL DO PEDIDO (itens + entrega): R$${sessionTotal} — use ESTE valor ao mencionar o total, nunca só o subtotal.`;
   }
   if (session.state) contextInfo += `\nEstado: ${session.state}`;
 
@@ -434,10 +435,11 @@ async function handleWebhook(phone: string, message: string, req: import("expres
         address: message,
       };
       const total = session.subtotal + deliveryInfo.fee;
+      const totalFmt = (total / 100).toFixed(2).replace(".", ",");
       contextInfo += `\nEndereço: ${message}`;
-      contextInfo += `\nTaxa de entrega calculada: ${deliveryInfo.feeText} (${deliveryInfo.distanceKm.toFixed(1)} km)`;
-      contextInfo += `\nTotal do pedido: R$${(total / 100).toFixed(2).replace(".", ",")}`;
-      contextInfo += `\n[OBRIGATÓRIO] Confirme o endereço, informe que o total é R$${(total / 100).toFixed(2).replace(".", ",")} e pergunte a forma de pagamento (dinheiro, cartão ou PIX).`;
+      contextInfo += `\nTaxa de entrega: ${deliveryInfo.feeText}`;
+      contextInfo += `\nTOTAL DO PEDIDO (itens + entrega): R$${totalFmt}`;
+      contextInfo += `\n[OBRIGATÓRIO] Use EXATAMENTE o valor R$${totalFmt} ao informar o total. NÃO use o subtotal dos itens. Confirme o endereço, diga "Total: R$${totalFmt}" e pergunte a forma de pagamento.`;
     } else {
       contextInfo += `\n[SISTEMA] ${deliveryInfo.message}`;
     }
