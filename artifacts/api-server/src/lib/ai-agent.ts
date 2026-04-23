@@ -202,10 +202,13 @@ PIZZA MEIO A MEIO — REGRA ESPECIAL (CRÍTICO):
 - Use o ID do primeiro sabor em "id". Coloque o ID do SEGUNDO sabor no campo "halfAndHalfWith".
 - Em "name" coloque: "Sabor1 / Sabor2 (meio a meio)". Em "modifications" coloque ["meio a meio"].
 - Se o cliente pedir BROTO meio a meio, inclua "broto" TAMBÉM nas modifications: ["meio a meio", "broto"].
+- INGREDIENTE EXTRA NO MEIO A MEIO (OBRIGATÓRIO): se o cliente mencionar um ingrediente adicional além dos dois sabores da pizza (ex: "cebola", "bacon", "milho", "catupiry" quando não é o sabor base), esse ingrediente DEVE ir em "addons" com portion "metade". NUNCA coloque em notes.
 - Exemplo normal: "pizza meio a meio mussarela e calabresa" →
   {"id": "pizza-mussarela", "halfAndHalfWith": "pizza-calabresa-1", "name": "Mussarela / Calabresa 1 (meio a meio)", "quantity": 1, "modifications": ["meio a meio"], "addons": [], "notes": ""}
 - Exemplo broto: "broto meio a meio mussarela e frango" →
   {"id": "pizza-mussarela", "halfAndHalfWith": "pizza-frango-catupiry", "name": "Mussarela / Frango com Catupiry (meio a meio)", "quantity": 1, "modifications": ["meio a meio", "broto"], "addons": [], "notes": ""}
+- Exemplo com addon (OBRIGATÓRIO seguir este padrão): "1/2 bacon e 1/2 frango com catupiry e cebola" → catupiry JÁ É o frango-2, cebola É ADDON →
+  {"id": "pizza-bacon", "halfAndHalfWith": "pizza-frango-2", "name": "Bacon / Frango 2 (meio a meio)", "quantity": 1, "modifications": ["meio a meio"], "addons": [{"ingredient": "cebola", "portion": "metade"}], "notes": ""}
 - NUNCA extraia pizza meio a meio como dois itens separados. Sempre um único item com halfAndHalfWith.
 
 ADICIONAIS PAGOS — CAMPO "addons" (CRÍTICO):
@@ -219,8 +222,9 @@ REGRAS DE EXTRAÇÃO DE ADICIONAIS:
   - Se o cliente disser "num terço", "em 1/3" → portion: "terco"
   - Para BROTO: o servidor automaticamente usa pricing de metade — envie portion "inteira" mesmo assim
 - "mais molho" → addons: [{"ingredient": "mais molho", "portion": "inteira"}]
-- "cebola extra" (cliente quer MAIS cebola) → addons: [{"ingredient": "cebola", "portion": "inteira"}]
+- "cebola" / "com cebola" / "cebola extra" (cliente quer adicionar cebola) → addons: [{"ingredient": "cebola", "portion": "inteira"}]. Use portion "metade" se for num lado de pizza meio a meio.
 - "sem cebola" (remoção) → NÃO é addon — vai em modifications: ["sem cebola"]
+- MEIO A MEIO COM INGREDIENTE EXTRA: "1/2 X e 1/2 Y com Z" → Z é addon com portion "metade". Ex: "1/2 bacon e 1/2 frango com catupiry e cebola" → addons: [{"ingredient": "cebola", "portion": "metade"}] (catupiry já está no frango-2, não cobrar).
 - "trocar parmesão por mussarela" → addons: [{"ingredient": "trocar parmesao mussarela", "portion": "inteira"}]
 - "trocar presunto por peito de peru" → addons: [{"ingredient": "trocar presunto peru", "portion": "inteira"}]
 - "trocar presunto por calabresa" → NÃO é addon (gratuito) → vai em modifications: ["trocar presunto por calabresa"]

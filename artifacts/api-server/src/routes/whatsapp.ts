@@ -257,18 +257,30 @@ function reconcileMeioAMeio(items: OrderItem[]): OrderItem[] {
       const higherItem  = m1.price >= m2.price ? m1 : m2;
       const lowerItem   = m1.price >= m2.price ? m2 : m1;
 
-      // Preservar desconto de broto: se o item já tem "broto" nas modificações,
-      // manter o preço broto calculado anteriormente (não sobrescrever com o preço integral)
       const isBroto = (item.modifications || []).some(m => /\bbroto\b/i.test(m));
-      const finalPrice = isBroto
+      const basePrice = isBroto
         ? Math.ceil(higherPrice * 0.75 / 100) * 100
         : higherPrice;
+
+      // Preservar preço de adicionais já calculados (ex: cebola, catupiry extra)
+      // Se o item já tem um preço maior que o base, a diferença são os adicionais — mantê-la.
+      const addonSurcharge = Math.max(0, item.unitPrice - basePrice);
+      const finalPrice = basePrice + addonSurcharge;
+
+      // Preservar labels de adicionais nas modifications (ex: "com cebola")
+      const baseMods = isBroto ? ["meio a meio", "broto"] : ["meio a meio"];
+      const addonMods = (item.modifications || []).filter(
+        m => !/\b(meio\s*a\s*meio|broto)\b/i.test(m)
+      );
+      const finalMods = [...baseMods, ...addonMods].filter(
+        (v, i, arr) => arr.findIndex(x => x.toLowerCase() === v.toLowerCase()) === i
+      );
 
       return {
         ...item,
         name: `${higherItem.name} / ${lowerItem.name} (meio a meio)`,
         unitPrice: finalPrice,
-        modifications: isBroto ? ["meio a meio", "broto"] : ["meio a meio"],
+        modifications: finalMods,
         notes: `Meio a meio: ${higherItem.name} + ${lowerItem.name}`,
       };
     }
@@ -512,12 +524,53 @@ async function handleWebhook(phone: string, message: string, req: import("expres
           || /\bbroto\b/i.test(extracted.name)
           || /\bbroto\b/i.test(message);
         const basePrice = higherPrice > 0 ? higherPrice : (item1?.price ?? 0);
-        const meioPrice = isBrotoMeio ? Math.ceil(basePrice * 0.75 / 100) * 100 : basePrice;
+        let meioPrice = isBrotoMeio ? Math.ceil(basePrice * 0.75 / 100) * 100 : basePrice;
+
+        // Processar addons do meio a meio (ex: cebola extra num dos lados)
+        // Também faz fallback: varre modifications/notes por ingredientes pagos que
+        // o extrator colocou no lugar errado.
+        // Ingredientes que são SEMPRE adicionais (nunca nomes de pizza)
+        const MEIO_ADDON_PATTERNS: Array<{ regex: RegExp; ingredient: string }> = [
+          { regex: /\bcebola\b/i,      ingredient: "cebola" },
+          { regex: /\bmilho\b/i,       ingredient: "milho" },
+          { regex: /\bpalmito\b/i,     ingredient: "palmito" },
+          { regex: /\bchampignon\b/i,  ingredient: "champignon" },
+          { regex: /\bovo\b|\bovos\b/i,ingredient: "ovo" },
+          { regex: /\balho\b/i,        ingredient: "alho" },
+          { regex: /\bpeperoni\b|\bpepperoni\b/i, ingredient: "peperoni" },
+        ];
+        // Constrói lista final de addons: os explícitos + os inferidos de modifications/notes
+        const allAddons = [...(extracted.addons ?? [])];
+        const existingAddonIngredients = new Set(allAddons.map(a => a.ingredient.toLowerCase()));
+        const modsAndNotes = [
+          ...(extracted.modifications ?? []),
+          extracted.notes ?? "",
+        ].join(" ").toLowerCase();
+        for (const pat of MEIO_ADDON_PATTERNS) {
+          if (pat.regex.test(modsAndNotes) && !existingAddonIngredients.has(pat.ingredient)) {
+            allAddons.push({ ingredient: pat.ingredient, portion: "metade" });
+          }
+        }
+
+        const meioAddonLabels: string[] = [];
+        for (const addon of allAddons) {
+          const portion: AddonPortion = (addon.portion as AddonPortion) || "metade";
+          const addonPrice = calculateAddonPrice(addon.ingredient, portion, isBrotoMeio);
+          if (addonPrice > 0) meioPrice += addonPrice;
+          const ingLower = addon.ingredient.toLowerCase();
+          const label = ingLower === "cebola" ? "com cebola" : `com ${addon.ingredient}`;
+          meioAddonLabels.push(label);
+        }
+
+        const meioMods = [
+          ...(isBrotoMeio ? ["meio a meio", "broto"] : ["meio a meio"]),
+          ...meioAddonLabels,
+        ];
         const orderItem: OrderItem = {
           name: combinedName,
           quantity: 1,
           unitPrice: meioPrice,
-          modifications: isBrotoMeio ? ["meio a meio", "broto"] : ["meio a meio"],
+          modifications: meioMods,
           notes: name2 ? `Meio a meio: ${name1} + ${name2}` : (extracted.notes ?? ""),
         };
         updatedItems.push(orderItem);
