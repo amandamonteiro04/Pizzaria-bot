@@ -108,6 +108,23 @@ async function printOrder(id: number): Promise<{ success: boolean; message: stri
   return res.json() as Promise<{ success: boolean; message: string; receiptText: string }>;
 }
 
+async function fetchDeliveryTime(): Promise<string> {
+  const res = await fetch(`${BASE}/dashboard/config/delivery-time`);
+  if (!res.ok) return "45-60 min";
+  const data = await res.json() as { deliveryTime: string };
+  return data.deliveryTime;
+}
+
+async function saveDeliveryTime(value: string): Promise<void> {
+  await fetch(`${BASE}/dashboard/config/delivery-time`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ deliveryTime: value }),
+  });
+}
+
+const DELIVERY_PRESETS = ["20-30 min", "30-40 min", "40-60 min", "50-70 min", "60-80 min", "1h a 1h30", "1h30 a 2h"];
+
 function OrderCard({ order, onStatusChange, onPrint }: { order: Order; onStatusChange: (id: number, status: string) => void; onPrint: (id: number) => void }) {
   const [expanded, setExpanded] = useState(false);
 
@@ -214,13 +231,27 @@ export default function App() {
   const [simReply, setSimReply] = useState<string | null>(null);
   const [simLoading, setSimLoading] = useState(false);
   const [activeSection, setActiveSection] = useState<"orders" | "simulator">("orders");
+  const [deliveryTime, setDeliveryTime] = useState("45-60 min");
+  const [deliveryEditing, setDeliveryEditing] = useState(false);
+  const [deliveryInput, setDeliveryInput] = useState("");
+  const [deliverySaving, setDeliverySaving] = useState(false);
 
   const load = useCallback(async () => {
-    const [o, s] = await Promise.all([fetchOrders(), fetchStats()]);
+    const [o, s, dt] = await Promise.all([fetchOrders(), fetchStats(), fetchDeliveryTime()]);
     setOrders(o);
     setStats(s);
+    setDeliveryTime(dt);
     setLoading(false);
   }, []);
+
+  const handleDeliverySave = async (value: string) => {
+    if (!value.trim()) return;
+    setDeliverySaving(true);
+    await saveDeliveryTime(value.trim());
+    setDeliveryTime(value.trim());
+    setDeliveryEditing(false);
+    setDeliverySaving(false);
+  };
 
   useEffect(() => {
     load();
@@ -301,6 +332,60 @@ export default function App() {
           </button>
         </div>
       </header>
+
+      {/* Delivery time banner */}
+      <div className="bg-amber-50 border-b border-amber-200">
+        <div className="max-w-4xl mx-auto px-4 py-2 flex items-center gap-3">
+          <span className="text-amber-700 text-sm font-medium">🛵 Tempo de entrega:</span>
+          {deliveryEditing ? (
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex gap-1 flex-wrap">
+                {DELIVERY_PRESETS.map(p => (
+                  <button
+                    key={p}
+                    onClick={() => handleDeliverySave(p)}
+                    disabled={deliverySaving}
+                    className="text-xs px-2 py-1 rounded-lg bg-amber-100 border border-amber-300 text-amber-800 hover:bg-amber-200 transition-colors"
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
+              <div className="flex gap-1">
+                <input
+                  value={deliveryInput}
+                  onChange={e => setDeliveryInput(e.target.value)}
+                  onKeyDown={e => e.key === "Enter" && handleDeliverySave(deliveryInput)}
+                  placeholder="Ou digite..."
+                  className="text-xs border border-amber-300 rounded-lg px-2 py-1 w-28 focus:outline-none focus:ring-2 focus:ring-amber-300"
+                  autoFocus
+                />
+                <button
+                  onClick={() => handleDeliverySave(deliveryInput)}
+                  disabled={deliverySaving || !deliveryInput.trim()}
+                  className="text-xs px-2 py-1 rounded-lg bg-amber-500 text-white font-medium hover:bg-amber-600 disabled:opacity-50"
+                >
+                  {deliverySaving ? "..." : "OK"}
+                </button>
+                <button
+                  onClick={() => setDeliveryEditing(false)}
+                  className="text-xs px-2 py-1 rounded-lg border border-amber-300 text-amber-700 hover:bg-amber-100"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              onClick={() => { setDeliveryEditing(true); setDeliveryInput(deliveryTime); }}
+              className="flex items-center gap-1 text-sm font-bold text-amber-900 bg-amber-100 border border-amber-300 rounded-lg px-3 py-1 hover:bg-amber-200 transition-colors"
+            >
+              {deliveryTime} <span className="text-amber-500 text-xs">✏️</span>
+            </button>
+          )}
+          <span className="text-xs text-amber-600">— o bot informa isso ao cliente na confirmação</span>
+        </div>
+      </div>
 
       <main className="max-w-4xl mx-auto px-4 py-6">
         {printMsg && (

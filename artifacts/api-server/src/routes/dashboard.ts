@@ -2,6 +2,7 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { ordersTable } from "@workspace/db";
 import { desc, eq, sql } from "drizzle-orm";
+import { getDeliveryTime, setDeliveryTime } from "../lib/store-config";
 
 const router = Router();
 
@@ -37,6 +38,20 @@ router.get("/dashboard/stats", async (req, res) => {
       totalOrders: orders.length,
     },
   });
+});
+
+router.get("/dashboard/config/delivery-time", (req, res) => {
+  res.json({ deliveryTime: getDeliveryTime() });
+});
+
+router.put("/dashboard/config/delivery-time", (req, res) => {
+  const { deliveryTime } = req.body as { deliveryTime?: string };
+  if (!deliveryTime || typeof deliveryTime !== "string" || deliveryTime.trim().length === 0) {
+    res.status(400).json({ error: "deliveryTime é obrigatório" });
+    return;
+  }
+  setDeliveryTime(deliveryTime);
+  res.json({ deliveryTime: getDeliveryTime() });
 });
 
 router.patch("/dashboard/orders/:id/status", async (req, res) => {

@@ -9,6 +9,7 @@ import { printOrder } from "../lib/thermal-printer";
 import { MENU, calculateAddonPrice } from "../lib/menu";
 import type { MenuItem, AddonPortion } from "../lib/menu";
 import type { OrderItem } from "@workspace/db";
+import { getDeliveryTime } from "../lib/store-config";
 
 const router = Router();
 
@@ -393,7 +394,7 @@ async function handleWebhook(phone: string, message: string, req: import("expres
   const period = hourBRT >= 5 && hourBRT < 12 ? "manhã"
     : hourBRT >= 12 && hourBRT < 18 ? "tarde"
     : "noite";
-  let contextInfo = `Horário atual: boa ${period}.`;
+  let contextInfo = `Horário atual: boa ${period}. Previsão de entrega atual: ${getDeliveryTime()}.`;
 
   if (session.items.length > 0) {
     const itemsList = session.items.map(i =>
