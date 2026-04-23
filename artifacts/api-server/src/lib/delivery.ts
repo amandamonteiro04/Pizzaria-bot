@@ -243,13 +243,14 @@ export async function calculateDeliveryFee(address: string): Promise<DeliveryInf
       }
     }
 
-    // Strategy 4: Guarulhos city center fallback (R$5)
     if (!coords) {
-      coords = await nominatimSearch("Guarulhos, SP, Brasil");
-    }
-
-    if (!coords) {
-      return computeFee(STORE_LAT, STORE_LNG, null);
+      return {
+        valid: false,
+        distanceKm: 0,
+        fee: 0,
+        feeText: "R$ 0,00",
+        message: "Não consegui localizar o endereço. Pode informar o bairro ou complemento?",
+      };
     }
 
     // Tenta obter distância real de rota via OSRM (mais preciso que haversine)

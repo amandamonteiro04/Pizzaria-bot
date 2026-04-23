@@ -124,7 +124,8 @@ REGRA CRÍTICA — QUANDO NÃO EXTRAIR ITENS (OBRIGATÓRIO):
 - REFRIGERANTE COM MARCA/SABOR: Quando o cliente mencionar a marca ou sabor (coca, guaraná, pepsi, fanta laranja, fanta uva, sprite, schweppes, h2oh etc.), coloque-a em "modifications". Ex: "uma coca 2L" → id: "refri-2l", modifications: ["Coca-Cola"]. "um guaraná lata" → id: "refri-lata", modifications: ["Guaraná"]. "fanta laranja 600ml" → id: "refri-500ml", modifications: ["Fanta Laranja"]. Se não disse marca, deixe modifications vazio.
 
 MODIFICAÇÃO/OBSERVAÇÃO SEM NOVO ITEM (CRÍTICO):
-- Se a mensagem contiver APENAS uma modificação, remoção ou observação (ex: "sem cebola", "bem passado", "massa fina", "sem pimenta", "pouco sal") SEM pedir um novo item, E já houver itens no pedido, use intent="add_item" com os dados do ÚLTIMO item do pedido (mesmo ID, quantidade 0 ou 1) e coloque a modificação em "modifications" ou "notes" conforme o tipo. Nunca descarte essas mensagens com intent="other" quando há itens no pedido.
+- Se a mensagem contiver APENAS uma modificação, remoção ou observação (ex: "sem cebola", "bem passado", "massa fina", "bem assado", "massa fina", "sem pimenta", "pouco sal", "não torrar a borda", "malpassado", "extra molho", "cortar em 8 pedaços") SEM pedir um novo item, E já houver itens no pedido, use intent="add_item" com os dados do ÚLTIMO item do pedido (mesmo ID, quantidade SEMPRE 0) e coloque a modificação em "modifications" ou "notes" conforme o tipo. Nunca descarte essas mensagens com intent="other" quando há itens no pedido.
+- ATENÇÃO: para observação/modificação sem novo item, SEMPRE use quantity=0 (não 1) para sinalizar ao sistema que não é um novo pedido, apenas uma anotação no item existente.
 
 CONTEXTO CRÍTICO — CATEGORIA DO PEDIDO:
 - Se o histórico mostra que o cliente veio pedindo ESFIHAS (ex: "quero esfihas", "quero esfiha de X"), e o cliente agora diz "uma de Y" ou "mais uma de Y" sem especificar "pizza", trate TODOS como ESFIHAS.
@@ -257,7 +258,7 @@ Retorne APENAS um JSON válido (sem markdown):
   "intent": "add_item" | "remove_item" | "payment" | "address" | "name" | "other",
   "items": [{"id": "id-do-menu", "halfAndHalfWith": "id-do-segundo-sabor-ou-null", "name": "nome exato do menu", "quantity": 1, "modifications": ["sem cebola"], "addons": [{"ingredient": "catupiry", "portion": "inteira", "halfFor": "id-do-sabor-ou-null"}], "notes": "observação de preparo aqui"}],
   "customerName": "nome se informado ou null",
-  "address": "endereço completo se informado ou null",
+  "address": "endereço completo se informado ou null (NUNCA coloque aqui observações de preparo como 'bem assado', 'massa fina', 'sem cebola' — só endereços reais com rua, número, bairro)",
   "paymentMethod": "dinheiro|cartão|pix ou null",
   "changeAmount": null,
   "wantsMore": null

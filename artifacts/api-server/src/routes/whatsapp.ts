@@ -735,27 +735,47 @@ async function handleWebhook(phone: string, message: string, req: import("expres
           notes: extracted.notes,
         };
 
+        // Helper: mescla notas sem duplicar (separa por "; ")
+        const mergeItemNotes = (existingNote: string | undefined, newNote: string | undefined): string | undefined => {
+          if (!newNote) return existingNote;
+          if (!existingNote) return newNote;
+          if (existingNote.toLowerCase().includes(newNote.toLowerCase())) return existingNote;
+          return `${existingNote}; ${newNote}`;
+        };
+
+        // quantity=0 = sinalização do extrator: "somente observação/modificação, não novo pedido"
+        const isObservationOnly = extracted.quantity === 0;
+
         if (existingIndex >= 0) {
           const existing = updatedItems[existingIndex];
           const existingMods = existing.modifications || [];
           const newMods = orderItem.modifications || [];
 
           if (newMods.length === 0) {
-            // Sem novas modificações — aumenta quantidade
-            updatedItems[existingIndex] = {
-              ...existing,
-              quantity: (existing.quantity || 1) + (orderItem.quantity || 1),
-            };
+            if (isObservationOnly || orderItem.notes) {
+              // Observação pura — mescla notes sem aumentar quantidade
+              updatedItems[existingIndex] = {
+                ...existing,
+                notes: mergeItemNotes(existing.notes, orderItem.notes),
+              };
+            } else {
+              // Sem novas modificações e sem observações — cliente quer outro igual
+              updatedItems[existingIndex] = {
+                ...existing,
+                quantity: (existing.quantity || 1) + (orderItem.quantity || 1),
+              };
+            }
           } else {
             // Verifica se as mods são idênticas às existentes (cliente pediu a mesma pizza de novo)
             const allNewAlreadyExist = newMods.every(m =>
               existingMods.some(e => e.toLowerCase() === m.toLowerCase())
             );
-            if (allNewAlreadyExist && existingMods.length > 0) {
-              // Duplicata exata — aumenta quantidade
+            if (allNewAlreadyExist && existingMods.length > 0 && !isObservationOnly) {
+              // Duplicata exata — aumenta quantidade (mas mescla notes se houver)
               updatedItems[existingIndex] = {
                 ...existing,
                 quantity: (existing.quantity || 1) + (orderItem.quantity || 1),
+                notes: mergeItemNotes(existing.notes, orderItem.notes),
               };
             } else {
               // Mods novas (ou item sem mods) — mescla incrementalmente
@@ -763,7 +783,7 @@ async function handleWebhook(phone: string, message: string, req: import("expres
               const basePizzaPrice = isBroto
                 ? Math.ceil(menuItem.price * 0.75 / 100) * 100
                 : menuItem.price;
-              const priceIncrement = rawPrice - basePizzaPrice;
+              const priceIncrement = isObservationOnly ? 0 : rawPrice - basePizzaPrice;
               // Acumula mods sem duplicar
               const mergedMods = [...existingMods];
               for (const m of newMods) {
@@ -775,7 +795,7 @@ async function handleWebhook(phone: string, message: string, req: import("expres
                 ...existing,
                 unitPrice: existing.unitPrice + priceIncrement,
                 modifications: mergedMods,
-                notes: orderItem.notes || existing.notes,
+                notes: mergeItemNotes(existing.notes, orderItem.notes),
               };
             }
           }
