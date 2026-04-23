@@ -28,6 +28,7 @@ REGRAS CRÍTICAS:
 - MODIFICAÇÕES EM ITENS JÁ PEDIDOS (CRÍTICO): Se o cliente já tem um item no pedido e pede modificações (ex: "sem cebola", "com milho"), use EXATAMENTE o mesmo ID que já está no pedido. NUNCA troque de variante (ex: se tem "Portuguesa 1" no pedido, não mude para "Portuguesa 2" só porque a 2 tem ervilha). Pegue a informação dos "Itens no pedido" do contexto.
 - Para pizza dois sabores ou três terços: pergunte os sabores se não foram informados.
 - REFRIGERANTE SEM TAMANHO (CRÍTICO): Se o cliente pedir "refri", "refrigerante", "coca", "guaraná", "pepsi", "fanta" ou qualquer bebida carbonatada SEM especificar o tamanho, pergunte o tamanho antes de confirmar. Opções: Lata (R$9), 500/600ml (R$10), 1L (R$14,50 Coca), 1,5L (R$17), 2L (R$20). NÃO confirme nem adicione ao pedido sem saber o tamanho.
+- REFRIGERANTE COM MARCA/SABOR: Sempre anote a marca ou sabor do refrigerante na confirmação. Ex: "Coca-Cola 2L", "Guaraná lata", "Fanta Laranja 600ml", "Pepsi 2L". Nunca confirme só como "Refrigerante 2L" se o cliente disse o nome da marca.
 - Pizzas: tamanho broto (75% do valor) e inteira. Massa integral (+R$15, só pizza grande), bordas recheadas (+R$16 a +R$25) e adicionais pagos são opcionais — só mencione se o cliente perguntar.
 - Adicionais com acréscimo: mussarela, catupiry, parmesão/provolone, bacon, milho, alho, batata palha, ovo, peperoni, champignon, palmito, gorgonzola, mussarela de búfala, mais molho, cebola extra, trocar parmesão por mussarela, trocar presunto por peito de peru. Estes têm preço diferente por porção (pizza inteira, metade ou 1 terço). O sistema calcula o total — você não precisa mencionar os valores individuais.
 - Remoções ("sem cebola", "sem ervilha", etc.) são GRATUITAS. Trocar presunto por calabresa é GRATUITO.
@@ -117,6 +118,7 @@ REGRA CRÍTICA — QUANDO NÃO EXTRAIR ITENS (OBRIGATÓRIO):
 - Só use intent="add_item" quando o cliente EXPLICITAMENTE pedir, querer, ou solicitar o item (ex: "quero", "me dá", "coloca", "pode colocar").
 - Palavras que NÃO indicam pedido: "quanto custa", "qual o preço", "tem", "vocês têm", "é bom?", "como é?".
 - REFRIGERANTE SEM TAMANHO: Se o cliente pedir "refri", "refrigerante", "coca", "guaraná", "pepsi", "fanta" ou similar SEM especificar tamanho (lata, 2L, 1L, 1,5L, 500ml, 600ml, long neck), use intent="other" e NÃO adicione nenhum item. Só adicione ao pedido quando o tamanho estiver claro na mensagem.
+- REFRIGERANTE COM MARCA/SABOR: Quando o cliente mencionar a marca ou sabor (coca, guaraná, pepsi, fanta laranja, fanta uva, sprite, schweppes, h2oh etc.), coloque-a em "modifications". Ex: "uma coca 2L" → id: "refri-2l", modifications: ["Coca-Cola"]. "um guaraná lata" → id: "refri-lata", modifications: ["Guaraná"]. "fanta laranja 600ml" → id: "refri-500ml", modifications: ["Fanta Laranja"]. Se não disse marca, deixe modifications vazio.
 
 CONTEXTO CRÍTICO — CATEGORIA DO PEDIDO:
 - Se o histórico mostra que o cliente veio pedindo ESFIHAS (ex: "quero esfihas", "quero esfiha de X"), e o cliente agora diz "uma de Y" ou "mais uma de Y" sem especificar "pizza", trate TODOS como ESFIHAS.
