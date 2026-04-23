@@ -79,6 +79,7 @@ function findMenuItem(extractedId: string | undefined, extractedName: string, mo
   // 3. Check if modifications hint at a specific variant
   const hasCatupiry = modifications.some(m => m.toLowerCase().includes("catupiry"));
   const hasMussarela = modifications.some(m => m.toLowerCase().includes("mussarela"));
+  const hasBufala = modifications.some(m => /b[uú]fala/i.test(m));
 
   if (nameLower.includes("frango") && hasCatupiry) {
     const m = MENU.find(m => m.id === "pizza-frango-2");
@@ -86,6 +87,15 @@ function findMenuItem(extractedId: string | undefined, extractedName: string, mo
   }
   if (nameLower.includes("frango") && hasMussarela) {
     const m = MENU.find(m => m.id === "pizza-frango-3");
+    if (m) return m;
+  }
+  // Rúcula: detecta variante pelo ingrediente principal
+  if (/r[uú]cula/i.test(nameLower) && hasBufala) {
+    const m = MENU.find(m => m.id === "pizza-rucula-3");
+    if (m) return m;
+  }
+  if (/r[uú]cula/i.test(nameLower) && hasCatupiry) {
+    const m = MENU.find(m => m.id === "pizza-rucula-2");
     if (m) return m;
   }
 

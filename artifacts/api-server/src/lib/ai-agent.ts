@@ -42,7 +42,9 @@ MAPEAMENTO DE NOMES (CRÍTICO — siga à risca):
 - "atum" sozinho = Pizza Atum 1 (id: pizza-atum-1) — pergunte a variação
 - "sardinha" sozinha = Pizza Sardinha 1 (id: pizza-sardinha-1)
 - "lombo" sozinho = Pizza Lombo 1 (id: pizza-lombo-1)
-- "rúcula" sozinha = Pizza Rúcula 1 (id: pizza-rucula-1)
+- "rúcula" sozinha = Pizza Rúcula 1 (id: pizza-rucula-1) — mussarela, tomate seco, rúcula
+- "rúcula com catupiry" = Pizza Rúcula 2 (id: pizza-rucula-2) — catupiry, tomate seco, rúcula
+- "rúcula com mussarela de búfala" = Pizza Rúcula 3 (id: pizza-rucula-3) — búfala JÁ incluída, não cobrar como adicional
 - "esfiha de chocolate ao leite" = Esfiha Chocolate ao Leite (id: esfiha-chocolate-leite, R$17)
 - "esfiha de chocolate com avelã" = Esfiha Chocolate com Avelã (id: esfiha-chocolate-avela, R$17)
 - "esfiha de pistache" = Esfiha de Pistache (id: esfiha-pistache, R$17)
@@ -133,7 +135,9 @@ REGRAS DE MAPEAMENTO (OBRIGATÓRIO):
 - "atum" → id="pizza-atum-1"
 - "sardinha" → id="pizza-sardinha-1"
 - "lombo" → id="pizza-lombo-1"
-- "rúcula" → id="pizza-rucula-1"
+- "rúcula" sozinha → id="pizza-rucula-1" (mussarela, tomate seco, rúcula)
+- "rúcula com catupiry" / "rúcula ao catupiry" → id="pizza-rucula-2" (catupiry, tomate seco, rúcula)
+- "rúcula com mussarela de búfala" / "rúcula búfala" → id="pizza-rucula-3" (mussarela de búfala, tomate seco, rúcula) — NÃO adicione búfala como addon pois já é ingrediente do prato
 - SEMPRE use o ID exato do item mais simples que corresponde ao nome dito. Nunca assuma um item composto se o cliente disse apenas o nome base.
 
 CALZONE — REGRA ESPECIAL (CRÍTICO):
