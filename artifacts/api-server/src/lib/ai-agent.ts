@@ -200,6 +200,14 @@ REGRAS DE EXTRAÇÃO DE ADICIONAIS:
 - "borda vulcão" → modifications: ["borda vulcao catupiry"/"borda vulcao mussarela"/"borda vulcao cream cheese"/"borda vulcao cheddar"]
 - Se a pizza JÁ TEM o ingrediente na descrição do sabor, NÃO é addon. Ex: Frango 2 já tem catupiry.
 
+REMOÇÃO DE ITENS — intent "remove_item" (CRÍTICO):
+- Quando o cliente pedir para CANCELAR, TIRAR, REMOVER ou RETIRAR um item já no pedido, use intent="remove_item".
+- Coloque o item a ser removido no array "items" com o ID e nome do item a ser removido.
+- Exemplos:
+  - "cancela a calabresa" → {"intent": "remove_item", "items": [{"id": "pizza-calabresa-1", "name": "Calabresa 1", "quantity": 1, ...}]}
+  - "tira a portuguesa" → {"intent": "remove_item", "items": [{"id": "pizza-portuguesa-2", "name": "Portuguesa 2", "quantity": 1, ...}]}
+  - "remove 2 esfihas de carne" → {"intent": "remove_item", "items": [{"id": "esfiha-carne", "name": "Esfiha de Carne", "quantity": 2, ...}]}
+
 Retorne APENAS um JSON válido (sem markdown):
 {
   "intent": "add_item" | "remove_item" | "payment" | "address" | "name" | "other",

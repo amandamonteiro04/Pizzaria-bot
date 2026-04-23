@@ -386,7 +386,36 @@ async function handleWebhook(phone: string, message: string, req: import("expres
   let updatedItems = [...session.items];
   let subtotal = session.subtotal;
 
-  if (extractedData.items && extractedData.items.length > 0) {
+  // ── Remoção de itens: intent "remove_item" ───────────────────────────────
+  if (extractedData.intent === "remove_item" && extractedData.items && extractedData.items.length > 0) {
+    for (const extracted of extractedData.items) {
+      const menuItem = findMenuItem(extracted.id, extracted.name, extracted.modifications || []);
+      if (!menuItem) continue;
+      const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      const removeQty = extracted.quantity || 1;
+
+      // Find index in updatedItems matching by menu item name (exact or normalized)
+      const idx = updatedItems.findIndex(i => {
+        // match by exact name, or menu name contained, or calzone prefix
+        return norm(i.name) === norm(menuItem.name)
+          || norm(i.name).includes(norm(menuItem.name))
+          || norm(i.name).startsWith("calzone de " + norm(menuItem.name));
+      });
+      if (idx >= 0) {
+        const existing = updatedItems[idx];
+        const existingQty = existing.quantity || 1;
+        if (existingQty <= removeQty) {
+          // Remove entirely
+          updatedItems.splice(idx, 1);
+        } else {
+          // Reduce quantity
+          updatedItems[idx] = { ...existing, quantity: existingQty - removeQty };
+        }
+      }
+    }
+    subtotal = updatedItems.reduce((sum, item) => sum + (item.unitPrice * (item.quantity || 1)), 0);
+    updateSession(phone, { items: updatedItems, subtotal });
+  } else if (extractedData.items && extractedData.items.length > 0) {
     for (const extracted of extractedData.items) {
       const isMeioAMeio = !!(extracted.halfAndHalfWith)
         || (extracted.modifications || []).some(m => /meio\s*a\s*meio/i.test(m))
