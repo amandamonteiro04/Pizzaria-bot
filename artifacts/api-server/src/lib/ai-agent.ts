@@ -35,13 +35,14 @@ REGRAS CRÍTICAS:
 
 MAPEAMENTO DE NOMES (CRÍTICO — siga à risca):
 - "mussarela" sozinha = Pizza Mussarela (id: pizza-mussarela) — NÃO é Baianinha
-- "calabresa" sozinha = Pizza Calabresa 1 (id: pizza-calabresa-1)
-- "frango" sozinho = Pizza Frango 1 (id: pizza-frango-1)
-- "frango com catupiry" = Pizza Frango 2 (id: pizza-frango-2)
-- "frango com mussarela" = Pizza Frango 3 (id: pizza-frango-3)
-- "atum" sozinho = Pizza Atum 1 (id: pizza-atum-1) — pergunte a variação
-- "sardinha" sozinha = Pizza Sardinha 1 (id: pizza-sardinha-1)
-- "lombo" sozinho = Pizza Lombo 1 (id: pizza-lombo-1)
+- "calabresa" sozinha = Pizza Calabresa 1 · "calabresa com mussarela" = Calabresa 2 · "calabresa com catupiry" = Calabresa 4 (não cobrar como adicional)
+- "frango" sozinho = Pizza Frango 1 · "frango com catupiry" = Frango 2 · "frango com mussarela" = Frango 3 (não cobrar como adicional)
+- "sardinha" sozinha = Sardinha 1 · "sardinha c/ mussarela" = Sardinha 2 · "sardinha c/ catupiry" = Sardinha 3 (não cobrar como adicional)
+- "lombo" sozinho = Lombo 1 · "lombo c/ mussarela" = Lombo 2 · "lombo c/ catupiry" = Lombo 3 (não cobrar como adicional)
+- "atum" sozinho = Atum 1 · "atum c/ catupiry" = Atum 3 · "atum c/ mussarela" = Atum 4 (não cobrar como adicional)
+- "bacalhau" sozinho = Bacalhau 1 · "bacalhau c/ mussarela" = Bacalhau 2 · "bacalhau c/ catupiry" = Bacalhau 3 (não cobrar como adicional)
+- "camarão" sozinho = Camarão 1 · "camarão c/ mussarela" = Camarão 2 · "camarão c/ catupiry" = Camarão 3 (não cobrar como adicional)
+- REGRA GERAL: quando existe uma variante de pizza já com catupiry ou mussarela como ingrediente, use a variante correta e NÃO cobre o ingrediente como adicional pago.
 - "rúcula" sozinha = Pizza Rúcula 1 (id: pizza-rucula-1) — mussarela, tomate seco, rúcula
 - "rúcula com catupiry" = Pizza Rúcula 2 (id: pizza-rucula-2) — catupiry, tomate seco, rúcula
 - "rúcula com mussarela de búfala" = Pizza Rúcula 3 (id: pizza-rucula-3) — búfala JÁ incluída, não cobrar como adicional
@@ -128,13 +129,18 @@ ${menuIds}
 
 REGRAS DE MAPEAMENTO (OBRIGATÓRIO):
 - "mussarela" → id="pizza-mussarela"
-- "calabresa" → id="pizza-calabresa-1"
+- "calabresa" sozinha / "calabresa com cebola" → id="pizza-calabresa-1"
+- "calabresa com mussarela" → id="pizza-calabresa-2" (não cobrar mussarela como addon)
+- "calabresa com catupiry" → id="pizza-calabresa-4" (não cobrar catupiry como addon)
 - "frango" sem especificação → id="pizza-frango-1"
 - "frango com catupiry" → id="pizza-frango-2"
 - "frango com mussarela" → id="pizza-frango-3"
-- "atum" → id="pizza-atum-1"
-- "sardinha" → id="pizza-sardinha-1"
-- "lombo" → id="pizza-lombo-1"
+- "sardinha" sozinha → id="pizza-sardinha-1" · "sardinha c/ mussarela" → pizza-sardinha-2 · "sardinha c/ catupiry" → pizza-sardinha-3
+- "lombo" sozinho → id="pizza-lombo-1" · "lombo c/ mussarela" → pizza-lombo-2 · "lombo c/ catupiry" → pizza-lombo-3
+- "atum" sozinho → id="pizza-atum-1" · "atum c/ catupiry" → pizza-atum-3 · "atum c/ mussarela" → pizza-atum-4
+- "bacalhau" sozinho → id="pizza-bacalhau-1" · "bacalhau c/ mussarela" → pizza-bacalhau-2 · "bacalhau c/ catupiry" → pizza-bacalhau-3
+- "camarão" sozinho → id="pizza-camarao-1" · "camarão c/ mussarela" → pizza-camarao-2 · "camarão c/ catupiry" → pizza-camarao-3
+- REGRA GERAL: quando um cliente pede uma pizza com catupiry ou mussarela e existe uma variante com esse ingrediente, use a variante correta — NÃO adicione como addon pago.
 - "rúcula" sozinha → id="pizza-rucula-1" (mussarela, tomate seco, rúcula)
 - "rúcula com catupiry" / "rúcula ao catupiry" → id="pizza-rucula-2" (catupiry, tomate seco, rúcula)
 - "rúcula com mussarela de búfala" / "rúcula búfala" → id="pizza-rucula-3" (mussarela de búfala, tomate seco, rúcula) — NÃO adicione búfala como addon pois já é ingrediente do prato

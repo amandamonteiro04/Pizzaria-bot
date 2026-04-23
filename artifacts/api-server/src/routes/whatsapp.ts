@@ -77,26 +77,43 @@ function findMenuItem(extractedId: string | undefined, extractedName: string, mo
   }
 
   // 3. Check if modifications hint at a specific variant
+  // (prevents charging the ingredient as a paid addon when it already defines the pizza variant)
   const hasCatupiry = modifications.some(m => m.toLowerCase().includes("catupiry"));
   const hasMussarela = modifications.some(m => m.toLowerCase().includes("mussarela"));
   const hasBufala = modifications.some(m => /b[uú]fala/i.test(m));
 
-  if (nameLower.includes("frango") && hasCatupiry) {
-    const m = MENU.find(m => m.id === "pizza-frango-2");
-    if (m) return m;
-  }
-  if (nameLower.includes("frango") && hasMussarela) {
-    const m = MENU.find(m => m.id === "pizza-frango-3");
-    if (m) return m;
-  }
-  // Rúcula: detecta variante pelo ingrediente principal
-  if (/r[uú]cula/i.test(nameLower) && hasBufala) {
-    const m = MENU.find(m => m.id === "pizza-rucula-3");
-    if (m) return m;
-  }
-  if (/r[uú]cula/i.test(nameLower) && hasCatupiry) {
-    const m = MENU.find(m => m.id === "pizza-rucula-2");
-    if (m) return m;
+  // Variant table: base keyword → { catupiry, mussarela, bufala } IDs
+  const VARIANT_MAP: Array<{ pattern: RegExp; catupiry?: string; mussarela?: string; bufala?: string }> = [
+    { pattern: /frango/,           catupiry: "pizza-frango-2",      mussarela: "pizza-frango-3" },
+    { pattern: /r[uú]cula/,        catupiry: "pizza-rucula-2",      mussarela: "pizza-rucula-1", bufala: "pizza-rucula-3" },
+    { pattern: /calabresa/,        catupiry: "pizza-calabresa-4",   mussarela: "pizza-calabresa-2" },
+    { pattern: /sardinha/,         catupiry: "pizza-sardinha-3",    mussarela: "pizza-sardinha-2" },
+    { pattern: /lombo/,            catupiry: "pizza-lombo-3",       mussarela: "pizza-lombo-2" },
+    { pattern: /atum/,             catupiry: "pizza-atum-3",        mussarela: "pizza-atum-4" },
+    { pattern: /bacalhau/,         catupiry: "pizza-bacalhau-3",    mussarela: "pizza-bacalhau-2" },
+    { pattern: /cama[rã]|camaro/,  catupiry: "pizza-camarao-3",     mussarela: "pizza-camarao-2" },
+    { pattern: /palmito/,          catupiry: "pizza-palmito-2",     mussarela: "pizza-palmito-1" },
+    { pattern: /brocolis|brócolis/,catupiry: "pizza-brocolis-2",    mussarela: "pizza-brocolis-1" },
+    { pattern: /berinjela/,        catupiry: "pizza-berinjela-2",   mussarela: "pizza-berinjela-1" },
+    { pattern: /escarola/,         catupiry: "pizza-escarola-2",    mussarela: "pizza-escarola-1" },
+    { pattern: /milho/,            catupiry: "pizza-milho-2",       mussarela: "pizza-milho-1" },
+    { pattern: /peito.de.peru|peru/,catupiry:"pizza-peito-peru-2",  mussarela: "pizza-peito-peru-1" },
+    { pattern: /baiana/,           catupiry: "pizza-baiana-2",      mussarela: "pizza-baiana-1" },
+    { pattern: /alho/,             catupiry: "pizza-alho-oleo-2",   mussarela: "pizza-alho-oleo-1" },
+  ];
+
+  for (const variant of VARIANT_MAP) {
+    if (variant.pattern.test(nameLower)) {
+      const targetId = hasBufala && variant.bufala ? variant.bufala
+        : hasCatupiry && variant.catupiry ? variant.catupiry
+        : hasMussarela && variant.mussarela ? variant.mussarela
+        : null;
+      if (targetId) {
+        const m = MENU.find(m => m.id === targetId);
+        if (m) return m;
+      }
+      break; // matched the base, no variant found — continue to name matching
+    }
   }
 
   // 4. Exact name match (case-insensitive)
