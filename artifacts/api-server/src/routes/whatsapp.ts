@@ -579,6 +579,7 @@ async function handleWebhook(phone: string, message: string, req: import("expres
           let label: string;
           if (ingLower === "trocar parmesao mussarela") label = "trocar parmesão por mussarela";
           else if (ingLower === "trocar presunto peru") label = "trocar presunto por peito de peru";
+          else if (ingLower === "trocar mussarela catupiry") label = "trocar mussarela por catupiry";
           else if (ingLower === "mais molho") label = "mais molho";
           else label = `com ${addon.ingredient}`;
           addonModLabels.push(label);

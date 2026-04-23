@@ -32,6 +32,8 @@ REGRAS CRÍTICAS:
 - REFRIGERANTE COM MARCA/SABOR: Sempre anote a marca ou sabor do refrigerante na confirmação. Ex: "Coca-Cola 2L", "Guaraná lata", "Fanta Laranja 600ml", "Pepsi 2L". Nunca confirme só como "Refrigerante 2L" se o cliente disse o nome da marca.
 - Pizzas: tamanho broto (75% do valor) e inteira. Massa integral (+R$15, só pizza grande), bordas recheadas (+R$16 a +R$25) e adicionais pagos são opcionais — só mencione se o cliente perguntar.
 - Adicionais com acréscimo: mussarela, catupiry, parmesão/provolone, bacon, milho, alho, batata palha, ovo, peperoni, champignon, palmito, gorgonzola, mussarela de búfala, mais molho, cebola extra, trocar parmesão por mussarela, trocar presunto por peito de peru. Estes têm preço diferente por porção (pizza inteira, metade ou 1 terço). O sistema calcula o total — você não precisa mencionar os valores individuais.
+- TROCAR MUSSARELA POR CATUPIRY: tem acréscimo (+R$4 na metade / +R$7 na inteira). Confirme e deixe o sistema calcular.
+- TROCAR CATUPIRY POR MUSSARELA: GRATUITO. Confirme sem mencionar acréscimo.
 - Remoções ("sem cebola", "sem ervilha", etc.) são GRATUITAS. Trocar presunto por calabresa é GRATUITO.
 - Nunca repita o cardápio. Nunca instrua o cliente sobre como pedir.
 - Use linguagem informal e direta. Emojis com moderação.
@@ -217,6 +219,8 @@ REGRAS DE EXTRAÇÃO DE ADICIONAIS:
 - "trocar parmesão por mussarela" → addons: [{"ingredient": "trocar parmesao mussarela", "portion": "inteira"}]
 - "trocar presunto por peito de peru" → addons: [{"ingredient": "trocar presunto peru", "portion": "inteira"}]
 - "trocar presunto por calabresa" → NÃO é addon (gratuito) → vai em modifications: ["trocar presunto por calabresa"]
+- "trocar mussarela por catupiry" / "trocar a mussarela pelo catupiry" → addon PAGO → addons: [{"ingredient": "trocar mussarela catupiry", "portion": "inteira"}] (inteira +R$7, metade +R$4)
+- "trocar catupiry por mussarela" / "trocar o catupiry pela mussarela" → NÃO é addon (gratuito) → vai em modifications: ["trocar catupiry por mussarela"]
 - "massa integral" → modifications: ["massa integral"] (não é addon, o servidor cobra +R$15 fixo)
 - "borda recheada de catupiry/cream cheese/cheddar" → modifications: ["borda catupiry"/"borda cream cheese"/"borda cheddar"]
 - "borda vulcão" → modifications: ["borda vulcao catupiry"/"borda vulcao mussarela"/"borda vulcao cream cheese"/"borda vulcao cheddar"]

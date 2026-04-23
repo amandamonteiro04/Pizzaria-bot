@@ -253,7 +253,8 @@ export const ADDON_PRICES: Record<string, AddonEntry> = {
   // trocas pagas
   "trocar parmesao mussarela":  { inteira: 800, metade: 500, terco: 400 },
   "trocar presunto peru":       { inteira: 1000, metade: 600, terco: 600 },
-  // trocar presunto por calabresa: sem acréscimo (não entra aqui)
+  "trocar mussarela catupiry":  { inteira: 700, metade: 400, terco: 300 },
+  // trocar presunto por calabresa / trocar catupiry por mussarela: sem acréscimo (não entram aqui)
 };
 
 /** Normaliza o nome de um adicional para buscar na tabela */
