@@ -593,14 +593,54 @@ async function handleWebhook(phone: string, message: string, req: import("expres
         const meioBaseNote = name2 ? `Meio a meio: ${name1} + ${name2}` : "";
         const meioCustomerNote = (extracted.notes ?? "").trim();
         const finalMeioNotes = [meioBaseNote, meioCustomerNote].filter(Boolean).join(" | ");
-        const orderItem: OrderItem = {
+        const newMeioItem: OrderItem = {
           name: combinedName,
           quantity: 1,
           unitPrice: meioPrice,
           modifications: meioMods,
           notes: finalMeioNotes,
         };
-        updatedItems.push(orderItem);
+
+        // Verifica se já existe um item meio a meio com a mesma combinação de sabores
+        // (pode acontecer quando o cliente manda observação como mensagem separada)
+        const existingMeioIdx = updatedItems.findIndex(it => {
+          const isMeioItem = (it.modifications || []).some(m => /meio\s*a\s*meio/i.test(m));
+          if (!isMeioItem) return false;
+          // Compara pelos sabores que compõem o item — pela nota ou pelo nome
+          const itNote = it.notes ?? "";
+          const hasSameFlavors = itNote.includes(name1) && itNote.includes(name2 ?? "");
+          const hasSameNamePart = it.name.includes(name1) || (name2 ? it.name.includes(name2) : false);
+          return hasSameFlavors || hasSameNamePart;
+        });
+
+        if (existingMeioIdx >= 0) {
+          // Atualiza o item existente mesclando notas do cliente e preço (mantém o mais alto)
+          const existing = updatedItems[existingMeioIdx];
+          const existingBaseNote = (existing.notes ?? "").split(" | ")[0];
+          const existingCustomerNote = (existing.notes ?? "").includes(" | ")
+            ? (existing.notes ?? "").split(" | ").slice(1).join(" | ").trim()
+            : "";
+          const newCustomerNote = meioCustomerNote;
+          const mergedCustomerNote = [existingCustomerNote, newCustomerNote]
+            .filter(Boolean).join("; ");
+          const mergedNote = [existingBaseNote || meioBaseNote, mergedCustomerNote]
+            .filter(Boolean).join(" | ");
+          // Mescla mods sem duplicar
+          const mergedMods = [...(existing.modifications ?? [])];
+          for (const m of meioMods) {
+            if (!mergedMods.some(x => x.toLowerCase() === m.toLowerCase())) {
+              mergedMods.push(m);
+            }
+          }
+          updatedItems[existingMeioIdx] = {
+            ...existing,
+            unitPrice: Math.max(existing.unitPrice, meioPrice),
+            modifications: mergedMods,
+            notes: mergedNote,
+          };
+        } else {
+          updatedItems.push(newMeioItem);
+        }
         continue;
       }
 
