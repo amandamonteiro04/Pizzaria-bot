@@ -173,6 +173,11 @@ function OrderCard({ order, onStatusChange, onPrint }: { order: Order; onStatusC
                       {item.modifications.map((m, j) => <span key={j} className="mr-1">• {m}</span>)}
                     </div>
                   )}
+                  {item.notes && (
+                    <div className="text-xs text-amber-700 ml-4 italic">
+                      📝 {item.notes}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
