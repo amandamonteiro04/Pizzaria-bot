@@ -121,6 +121,9 @@ REGRA CRÍTICA — QUANDO NÃO EXTRAIR ITENS (OBRIGATÓRIO):
 - REFRIGERANTE SEM TAMANHO: Se o cliente pedir "refri", "refrigerante", "coca", "guaraná", "pepsi", "fanta" ou similar SEM especificar tamanho (lata, 2L, 1L, 1,5L, 500ml, 600ml, long neck), use intent="other" e NÃO adicione nenhum item. Só adicione ao pedido quando o tamanho estiver claro na mensagem.
 - REFRIGERANTE COM MARCA/SABOR: Quando o cliente mencionar a marca ou sabor (coca, guaraná, pepsi, fanta laranja, fanta uva, sprite, schweppes, h2oh etc.), coloque-a em "modifications". Ex: "uma coca 2L" → id: "refri-2l", modifications: ["Coca-Cola"]. "um guaraná lata" → id: "refri-lata", modifications: ["Guaraná"]. "fanta laranja 600ml" → id: "refri-500ml", modifications: ["Fanta Laranja"]. Se não disse marca, deixe modifications vazio.
 
+MODIFICAÇÃO/OBSERVAÇÃO SEM NOVO ITEM (CRÍTICO):
+- Se a mensagem contiver APENAS uma modificação, remoção ou observação (ex: "sem cebola", "bem passado", "massa fina", "sem pimenta", "pouco sal") SEM pedir um novo item, E já houver itens no pedido, use intent="add_item" com os dados do ÚLTIMO item do pedido (mesmo ID, quantidade 0 ou 1) e coloque a modificação em "modifications" ou "notes" conforme o tipo. Nunca descarte essas mensagens com intent="other" quando há itens no pedido.
+
 CONTEXTO CRÍTICO — CATEGORIA DO PEDIDO:
 - Se o histórico mostra que o cliente veio pedindo ESFIHAS (ex: "quero esfihas", "quero esfiha de X"), e o cliente agora diz "uma de Y" ou "mais uma de Y" sem especificar "pizza", trate TODOS como ESFIHAS.
 - Da mesma forma, se os itens já no pedido são predominantemente esfihas, "uma de X" deve ser uma esfiha.
@@ -153,6 +156,7 @@ REGRAS DE MAPEAMENTO (OBRIGATÓRIO):
 - "bacalhau" sozinho → id="pizza-bacalhau-1" · "bacalhau c/ mussarela" → pizza-bacalhau-2 · "bacalhau c/ catupiry" → pizza-bacalhau-3
 - "camarão" sozinho → id="pizza-camarao-1" · "camarão c/ mussarela" → pizza-camarao-2 · "camarão c/ catupiry" → pizza-camarao-3
 - REGRA GERAL: quando um cliente pede uma pizza com catupiry ou mussarela e existe uma variante com esse ingrediente, use a variante correta — NÃO adicione como addon pago.
+- "carne seca com catupiry" → id="pizza-carne-seca" + addons: [{"ingredient": "catupiry", "portion": "inteira"}] (NÃO existe variante carne seca com catupiry — cobrar como addon pago)
 - "rúcula" sozinha → id="pizza-rucula-1" (mussarela, tomate seco, rúcula)
 - "rúcula com catupiry" / "rúcula ao catupiry" → id="pizza-rucula-2" (catupiry, tomate seco, rúcula)
 - "rúcula com mussarela de búfala" / "rúcula búfala" → id="pizza-rucula-3" (mussarela de búfala, tomate seco, rúcula) — NÃO adicione búfala como addon pois já é ingrediente do prato

@@ -7,7 +7,7 @@ const STORE_LNG = -46.5244237;
 
 // Tabela exata de taxas por km (em centavos)
 const DELIVERY_RATES = [
-  { maxKm: 1.0,  fee: 500 },
+  { maxKm: 1.0,  fee: 600 },
   { maxKm: 1.5,  fee: 600 },
   { maxKm: 2.0,  fee: 700 },
   { maxKm: 2.5,  fee: 800 },
@@ -23,7 +23,7 @@ const MAX_DELIVERY_KM = 5.0;
 // Tabela estática de bairros de Guarulhos com coordenadas verificadas pelo OSM.
 // Distâncias e taxas calculadas a partir das coordenadas CORRETAS da loja (Rua Maria Zintil, 207, Cocaia).
 const BAIRROS_GUARULHOS: Record<string, { lat: number; lng: number }> = {
-  // Bairros próximos (R$5 — ≤1km)
+  // Bairros próximos (R$6 — ≤1km)
   "cocaia":                { lat: -23.4417743, lng: -46.5200530 },  // 0.78km
   "bom clima":             { lat: -23.4505747, lng: -46.5182087 },  // 0.72km
   "jardim bom clima":      { lat: -23.4505747, lng: -46.5182087 },
