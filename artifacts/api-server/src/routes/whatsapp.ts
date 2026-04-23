@@ -12,6 +12,32 @@ import type { OrderItem } from "@workspace/db";
 
 const router = Router();
 
+// --- Menu PDF helpers ---
+
+function getServerBaseUrl(): string {
+  const domain = process.env["REPLIT_DEV_DOMAIN"];
+  if (domain) return `https://${domain}`;
+  const port = process.env["PORT"] || "8080";
+  return `http://localhost:${port}`;
+}
+
+type MenuRequest = "general" | "esfihas" | null;
+
+function detectMenuRequest(message: string): MenuRequest {
+  const lower = message.toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, ""); // remove acentos
+
+  // Só aciona se o cliente estiver pedindo o cardápio/menu explicitamente
+  const hasMenu = /card[aã]pio|cardapio|menu|o que tem\??$|o que voces tem|o que voc[eê]s t[eê]m/.test(lower);
+  if (!hasMenu) return null;
+
+  // Se pedir cardápio DE esfihas especificamente
+  const hasEsfiha = /esfiha|esfira/.test(lower);
+  if (hasEsfiha) return "esfihas";
+
+  return "general";
+}
+
 // Maps common ambiguous spoken names to specific menu IDs
 const NAME_TO_ID: Record<string, string> = {
   "mussarela": "pizza-mussarela",
@@ -336,6 +362,27 @@ async function handleWebhook(phone: string, message: string, req: import("expres
     const response = await processMessage(freshSession, "Olá, quero fazer um pedido", undefined);
     updateSession(phone, { history: [...freshSession.history, { role: "user", content: "Olá" }, { role: "assistant", content: response.message }] });
     res.json({ reply: response.message });
+    return;
+  }
+
+  // --- Menu PDF detection ---
+  const menuRequest = detectMenuRequest(message);
+  if (menuRequest) {
+    const base = getServerBaseUrl();
+    const isEsfihas = menuRequest === "esfihas";
+    const pdfFile = isEsfihas ? "cardapio-esfihas.pdf" : "cardapio.pdf";
+    const pdfUrl = `${base}/public/pdfs/${pdfFile}`;
+    const pdfFilename = isEsfihas ? "Cardápio de Esfihas - La Piacenza.pdf" : "Cardápio - La Piacenza.pdf";
+    const replyText = isEsfihas
+      ? "Aqui está nosso cardápio de esfihas! 😍 Qualquer dúvida ou pra fazer o pedido, é só falar! 🍕"
+      : "Aqui está nosso cardápio completo! 😍 Quando quiser fazer o pedido, é só me chamar! 🍕";
+
+    res.json({
+      reply: replyText,
+      mediaUrl: pdfUrl,
+      mediaType: "document",
+      mediaFilename: pdfFilename,
+    });
     return;
   }
 
