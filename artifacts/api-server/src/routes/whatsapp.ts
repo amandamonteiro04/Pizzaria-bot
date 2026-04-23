@@ -21,7 +21,7 @@ function getServerBaseUrl(): string {
   return `http://localhost:${port}`;
 }
 
-type MenuRequest = "general" | "esfihas" | null;
+type MenuRequest = "general" | "esfihas" | "sopas" | "beirutes" | null;
 
 function detectMenuRequest(message: string): MenuRequest {
   const lower = message.toLowerCase()
@@ -31,9 +31,9 @@ function detectMenuRequest(message: string): MenuRequest {
   const hasMenu = /card[aã]pio|cardapio|menu|o que tem\??$|o que voces tem|o que voc[eê]s t[eê]m/.test(lower);
   if (!hasMenu) return null;
 
-  // Se pedir cardápio DE esfihas especificamente
-  const hasEsfiha = /esfiha|esfira/.test(lower);
-  if (hasEsfiha) return "esfihas";
+  if (/esfiha|esfira/.test(lower)) return "esfihas";
+  if (/sopa|caldo/.test(lower)) return "sopas";
+  if (/beirute/.test(lower)) return "beirutes";
 
   return "general";
 }
@@ -369,19 +369,21 @@ async function handleWebhook(phone: string, message: string, req: import("expres
   const menuRequest = detectMenuRequest(message);
   if (menuRequest) {
     const base = getServerBaseUrl();
-    const isEsfihas = menuRequest === "esfihas";
-    const pdfFile = isEsfihas ? "cardapio-esfihas.pdf" : "cardapio.pdf";
-    const pdfUrl = `${base}/public/pdfs/${pdfFile}`;
-    const pdfFilename = isEsfihas ? "Cardápio de Esfihas - La Piacenza.pdf" : "Cardápio - La Piacenza.pdf";
-    const replyText = isEsfihas
-      ? "Aqui está nosso cardápio de esfihas! 😍 Qualquer dúvida ou pra fazer o pedido, é só falar! 🍕"
-      : "Aqui está nosso cardápio completo! 😍 Quando quiser fazer o pedido, é só me chamar! 🍕";
+
+    const menuMap: Record<Exclude<MenuRequest, null>, { file: string; filename: string; reply: string }> = {
+      general:  { file: "cardapio.pdf",          filename: "Cardápio - La Piacenza.pdf",           reply: "Aqui está nosso cardápio completo! 😍 Quando quiser fazer o pedido, é só me chamar! 🍕" },
+      esfihas:  { file: "cardapio-esfihas.pdf",  filename: "Cardápio de Esfihas - La Piacenza.pdf", reply: "Aqui está nosso cardápio de esfihas! 😍 Qualquer dúvida ou pra fazer o pedido, é só falar! 🥙" },
+      sopas:    { file: "cardapio-sopas.pdf",    filename: "Cardápio de Sopas - La Piacenza.pdf",   reply: "Aqui está nosso cardápio de sopas! 🍲 Qualquer dúvida ou pra fazer o pedido, é só falar!" },
+      beirutes: { file: "cardapio-beirutes.pdf", filename: "Cardápio de Beirutes - La Piacenza.pdf",reply: "Aqui está nosso cardápio de beirutes! 😋 Qualquer dúvida ou pra fazer o pedido, é só falar!" },
+    };
+
+    const { file, filename, reply: replyText } = menuMap[menuRequest];
 
     res.json({
       reply: replyText,
-      mediaUrl: pdfUrl,
+      mediaUrl: `${base}/public/pdfs/${file}`,
       mediaType: "document",
-      mediaFilename: pdfFilename,
+      mediaFilename: filename,
     });
     return;
   }
