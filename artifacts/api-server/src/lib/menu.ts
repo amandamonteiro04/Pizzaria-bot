@@ -188,6 +188,7 @@ export const MENU: MenuItem[] = [
   { id: "sobremesa-diversas", name: "Sobremesas", category: "Sobremesas", price: 1450, description: "Mousse de maracujá, mousse de chocolate, mousse prestígio, torta holandesa, pavê bombom." },
 
   // SUCOS
+  { id: "suco-1l", name: "Suco 1L", category: "Bebidas", price: 1450, description: "Suco de 1 litro. Informe o sabor desejado." },
   { id: "suco-diversos", name: "Suco Diversos", category: "Bebidas", price: 1500, description: "Abacaxi, acerola, caju, goiaba, manga, maracujá, morango, uva." },
   { id: "suco-natural", name: "Suco Natural (Laranja ou Limão)", category: "Bebidas", price: 1700, description: "Laranja ou limão." },
   { id: "suco-especial", name: "Suco Especial", category: "Bebidas", price: 1750, description: "Laranja com acerola, laranja com 2 sabores, suco 2 sabores com leite, Limonada suíça." },
