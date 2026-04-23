@@ -55,6 +55,7 @@ MAPEAMENTO DE NOMES (CRÍTICO — siga à risca):
 - CALZONE: "calzone simples" → id: calzone-simples | "calzone suplê/suple" → id: calzone-suple | "calzone de [outro sabor]" → use o ID da pizza correspondente + inclua "calzone" nas modifications (ex: "calzone de calabresa" → id: pizza-calabresa-1, modifications: ["calzone"])
 - Ao CONFIRMAR um calzone personalizado para o cliente, diga apenas "Calzone de [sabor]" — não liste "calzone" como modificação separada e não mostre o nome da pizza base entre parênteses.
 - Se o cliente mencionar um nome que existe EXATO no cardápio, use ESSE item — não use outro item que contenha esse nome como ingrediente.
+- SOPA NO PÃO ITALIANO: quando o cliente pedir sopa servida no pão italiano, o preço é R$40,50 (já inclui a sopa + o pão). Use id: sopa-pao-italiano. O sabor da sopa fica como modificação.
 
 CARDÁPIO COMPLETO:
 ${getMenuText()}
@@ -108,6 +109,12 @@ Estado atual da sessão: ${session.state}
 Itens já no pedido: ${JSON.stringify(session.items.map(i => i.name))}
 Histórico recente da conversa:
 ${recentHistory || "(nenhum)"}
+
+REGRA CRÍTICA — QUANDO NÃO EXTRAIR ITENS (OBRIGATÓRIO):
+- Se a mensagem for uma PERGUNTA DE PREÇO ou DISPONIBILIDADE (ex: "quanto custa X?", "qual o preço de X?", "tem X?", "vocês têm X?"), use intent="other" e deixe "items": [] vazio. NÃO adicione o item ao pedido.
+- Se a mensagem for um cumprimento/saudação sem pedido (ex: "oi", "boa noite", "tudo bem?"), use intent="other" e "items": [].
+- Só use intent="add_item" quando o cliente EXPLICITAMENTE pedir, querer, ou solicitar o item (ex: "quero", "me dá", "coloca", "pode colocar").
+- Palavras que NÃO indicam pedido: "quanto custa", "qual o preço", "tem", "vocês têm", "é bom?", "como é?".
 
 CONTEXTO CRÍTICO — CATEGORIA DO PEDIDO:
 - Se o histórico mostra que o cliente veio pedindo ESFIHAS (ex: "quero esfihas", "quero esfiha de X"), e o cliente agora diz "uma de Y" ou "mais uma de Y" sem especificar "pizza", trate TODOS como ESFIHAS.

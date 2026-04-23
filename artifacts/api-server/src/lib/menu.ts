@@ -150,7 +150,7 @@ export const MENU: MenuItem[] = [
   // SOPAS
   { id: "sopa-diversas", name: "Sopas Diversas", category: "Sopas", price: 2850, description: "Caldo verde, frango com legumes, mandioquinha com carne, brócolis com calabresa, abóbora com carne seca e alho poró." },
   { id: "sopa-mocoto", name: "Caldo de Mocotó", category: "Sopas", price: 3000, description: "Base de mandioca com pedacinhos de mocotó." },
-  { id: "sopa-pao-italiano", name: "Sopa no Pão Italiano (+adicional)", category: "Sopas", price: 1200, description: "Acréscimo de R$12,00 para servir no pão italiano." },
+  { id: "sopa-pao-italiano", name: "Sopa no Pão Italiano", category: "Sopas", price: 4050, description: "Qualquer sopa servida dentro do pão italiano (inclui a sopa + acréscimo R$12)." },
 
   // CALZONES
   { id: "calzone-simples", name: "Calzone Simples", category: "Calzones", price: 7100, description: "Pizza fechada com mussarela, presunto e ricota.", defaultIngredients: ["mussarela", "presunto", "ricota"] },
