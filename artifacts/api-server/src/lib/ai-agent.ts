@@ -77,7 +77,7 @@ export type AgentResponse = {
       name: string;
       quantity: number;
       modifications: string[];
-      addons?: Array<{ ingredient: string; portion?: "inteira" | "metade" | "terco" }>;
+      addons?: Array<{ ingredient: string; portion?: "inteira" | "metade" | "terco"; halfFor?: string }>;
       notes?: string;
     }>;
     customerName?: string;
@@ -202,13 +202,16 @@ PIZZA MEIO A MEIO — REGRA ESPECIAL (CRÍTICO):
 - Use o ID do primeiro sabor em "id". Coloque o ID do SEGUNDO sabor no campo "halfAndHalfWith".
 - Em "name" coloque: "Sabor1 / Sabor2 (meio a meio)". Em "modifications" coloque ["meio a meio"].
 - Se o cliente pedir BROTO meio a meio, inclua "broto" TAMBÉM nas modifications: ["meio a meio", "broto"].
-- INGREDIENTE EXTRA NO MEIO A MEIO (OBRIGATÓRIO): se o cliente mencionar um ingrediente adicional além dos dois sabores da pizza (ex: "cebola", "bacon", "milho", "catupiry" quando não é o sabor base), esse ingrediente DEVE ir em "addons" com portion "metade". NUNCA coloque em notes.
+- INGREDIENTE EXTRA NO MEIO A MEIO (OBRIGATÓRIO): se o cliente mencionar um ingrediente adicional além dos dois sabores da pizza, esse ingrediente DEVE ir em "addons" com portion "metade". NUNCA coloque em notes. Use o campo "halfFor" para indicar em qual metade vai (ID do sabor), se o contexto deixar claro.
+- OBSERVAÇÕES (massa fina, bem passado etc.) VÃO em "notes", mesmo para meio a meio.
 - Exemplo normal: "pizza meio a meio mussarela e calabresa" →
   {"id": "pizza-mussarela", "halfAndHalfWith": "pizza-calabresa-1", "name": "Mussarela / Calabresa 1 (meio a meio)", "quantity": 1, "modifications": ["meio a meio"], "addons": [], "notes": ""}
 - Exemplo broto: "broto meio a meio mussarela e frango" →
   {"id": "pizza-mussarela", "halfAndHalfWith": "pizza-frango-catupiry", "name": "Mussarela / Frango com Catupiry (meio a meio)", "quantity": 1, "modifications": ["meio a meio", "broto"], "addons": [], "notes": ""}
-- Exemplo com addon (OBRIGATÓRIO seguir este padrão): "1/2 bacon e 1/2 frango com catupiry e cebola" → catupiry JÁ É o frango-2, cebola É ADDON →
-  {"id": "pizza-bacon", "halfAndHalfWith": "pizza-frango-2", "name": "Bacon / Frango 2 (meio a meio)", "quantity": 1, "modifications": ["meio a meio"], "addons": [{"ingredient": "cebola", "portion": "metade"}], "notes": ""}
+- Exemplo com addon e halfFor: "1/2 bacon e 1/2 frango com catupiry e cebola" → catupiry JÁ É o frango-2, cebola É ADDON na metade do frango →
+  {"id": "pizza-bacon", "halfAndHalfWith": "pizza-frango-2", "name": "Bacon / Frango 2 (meio a meio)", "quantity": 1, "modifications": ["meio a meio"], "addons": [{"ingredient": "cebola", "portion": "metade", "halfFor": "pizza-frango-2"}], "notes": ""}
+- Exemplo com addon e observação: "1/2 mussarela e 1/2 calabresa, massa fina" →
+  {"id": "pizza-mussarela", "halfAndHalfWith": "pizza-calabresa-1", "name": "Mussarela / Calabresa 1 (meio a meio)", "quantity": 1, "modifications": ["meio a meio"], "addons": [], "notes": "massa fina"}
 - NUNCA extraia pizza meio a meio como dois itens separados. Sempre um único item com halfAndHalfWith.
 
 ADICIONAIS PAGOS — CAMPO "addons" (CRÍTICO):
@@ -252,7 +255,7 @@ REMOÇÃO DE ITENS — intent "remove_item" (CRÍTICO):
 Retorne APENAS um JSON válido (sem markdown):
 {
   "intent": "add_item" | "remove_item" | "payment" | "address" | "name" | "other",
-  "items": [{"id": "id-do-menu", "halfAndHalfWith": "id-do-segundo-sabor-ou-null", "name": "nome exato do menu", "quantity": 1, "modifications": ["sem cebola"], "addons": [{"ingredient": "catupiry", "portion": "inteira"}], "notes": ""}],
+  "items": [{"id": "id-do-menu", "halfAndHalfWith": "id-do-segundo-sabor-ou-null", "name": "nome exato do menu", "quantity": 1, "modifications": ["sem cebola"], "addons": [{"ingredient": "catupiry", "portion": "inteira", "halfFor": "id-do-sabor-ou-null"}], "notes": "observação de preparo aqui"}],
   "customerName": "nome se informado ou null",
   "address": "endereço completo se informado ou null",
   "paymentMethod": "dinheiro|cartão|pix ou null",

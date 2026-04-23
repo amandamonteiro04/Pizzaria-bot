@@ -213,12 +213,22 @@ function reconcileMeioAMeio(items: OrderItem[]): OrderItem[] {
       ...(secondary.modifications || []).filter(m => !/\b(meio|metade|1\/2)\b/i.test(m)),
     ].filter((v, i, arr) => arr.indexOf(v) === i);
 
+    // Coleta observações do cliente de ambas as metades (excluindo o próprio identificador)
+    const collectCustomerNotes = (item: OrderItem) => {
+      const n = item.notes ?? "";
+      return n.includes(" | ") ? n.split(" | ").slice(1).join(" | ").trim() : "";
+    };
+    const combinedCustomerNotes = [collectCustomerNotes(primary), collectCustomerNotes(secondary)]
+      .filter(Boolean).join("; ");
+    const mergedBaseNote = `Meio a meio: ${primary.name} + ${secondary.name}`;
+    const mergedNote = [mergedBaseNote, combinedCustomerNotes].filter(Boolean).join(" | ");
+
     const merged: OrderItem = {
       name: `${primary.name} / ${secondary.name} (meio a meio)`,
       quantity: 1,
       unitPrice: primary.unitPrice,
       modifications: cleanMods,
-      notes: `Meio a meio: ${primary.name} + ${secondary.name}`,
+      notes: mergedNote,
     };
     return [...rest, merged];
   }
@@ -276,12 +286,20 @@ function reconcileMeioAMeio(items: OrderItem[]): OrderItem[] {
         (v, i, arr) => arr.findIndex(x => x.toLowerCase() === v.toLowerCase()) === i
       );
 
+      // Preserva observações do cliente (ex: "massa fina") que vêm depois do " | "
+      const existingNote = item.notes ?? "";
+      const baseNote = `Meio a meio: ${higherItem.name} + ${lowerItem.name}`;
+      const customerNoteFromExisting = existingNote.includes(" | ")
+        ? existingNote.split(" | ").slice(1).join(" | ").trim()
+        : "";
+      const preservedNote = [baseNote, customerNoteFromExisting].filter(Boolean).join(" | ");
+
       return {
         ...item,
         name: `${higherItem.name} / ${lowerItem.name} (meio a meio)`,
         unitPrice: finalPrice,
         modifications: finalMods,
-        notes: `Meio a meio: ${higherItem.name} + ${lowerItem.name}`,
+        notes: preservedNote,
       };
     }
 
@@ -557,8 +575,13 @@ async function handleWebhook(phone: string, message: string, req: import("expres
           const portion: AddonPortion = (addon.portion as AddonPortion) || "metade";
           const addonPrice = calculateAddonPrice(addon.ingredient, portion, isBrotoMeio);
           if (addonPrice > 0) meioPrice += addonPrice;
-          const ingLower = addon.ingredient.toLowerCase();
-          const label = ingLower === "cebola" ? "com cebola" : `com ${addon.ingredient}`;
+          // Monta label indicando em qual metade vai (se halfFor informado)
+          const halfForId = (addon as { ingredient: string; portion?: string; halfFor?: string }).halfFor;
+          const halfName = halfForId ? MENU.find(m => m.id === halfForId)?.name : undefined;
+          const ingDisplay = addon.ingredient.toLowerCase() === "cebola" ? "cebola" : addon.ingredient;
+          const label = halfName
+            ? `com ${ingDisplay} (no ${halfName})`
+            : `com ${ingDisplay}`;
           meioAddonLabels.push(label);
         }
 
@@ -566,12 +589,16 @@ async function handleWebhook(phone: string, message: string, req: import("expres
           ...(isBrotoMeio ? ["meio a meio", "broto"] : ["meio a meio"]),
           ...meioAddonLabels,
         ];
+        // Preserva observações do cliente (massa fina, bem passado etc.) junto com o identificador
+        const meioBaseNote = name2 ? `Meio a meio: ${name1} + ${name2}` : "";
+        const meioCustomerNote = (extracted.notes ?? "").trim();
+        const finalMeioNotes = [meioBaseNote, meioCustomerNote].filter(Boolean).join(" | ");
         const orderItem: OrderItem = {
           name: combinedName,
           quantity: 1,
           unitPrice: meioPrice,
           modifications: meioMods,
-          notes: name2 ? `Meio a meio: ${name1} + ${name2}` : (extracted.notes ?? ""),
+          notes: finalMeioNotes,
         };
         updatedItems.push(orderItem);
         continue;
