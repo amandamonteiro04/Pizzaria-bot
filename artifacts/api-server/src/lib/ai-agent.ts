@@ -158,7 +158,8 @@ REGRAS DE MAPEAMENTO (OBRIGATÓRIO):
 - "bacalhau" sozinho → id="pizza-bacalhau-1" · "bacalhau c/ mussarela" → pizza-bacalhau-2 · "bacalhau c/ catupiry" → pizza-bacalhau-3
 - "camarão" sozinho → id="pizza-camarao-1" · "camarão c/ mussarela" → pizza-camarao-2 · "camarão c/ catupiry" → pizza-camarao-3
 - REGRA GERAL: quando um cliente pede uma pizza com catupiry ou mussarela e existe uma variante com esse ingrediente, use a variante correta — NÃO adicione como addon pago.
-- "carne seca com catupiry" → id="pizza-carne-seca" + addons: [{"ingredient": "catupiry", "portion": "inteira"}] (NÃO existe variante carne seca com catupiry — cobrar como addon pago)
+- "carne seca com catupiry" → id="pizza-carne-seca" + addons: [{"ingredient": "trocar mussarela catupiry", "portion": "inteira"}] (a pizza já tem mussarela — é uma TROCA, não adicional. Cobra +R$7 inteira / +R$4 metade)
+- REGRA GERAL TROCA vs ADICIONAL: se o cliente pede "com catupiry" em uma pizza que JÁ TEM MUSSARELA como ingrediente base E não existe variante catupiry para esse sabor → é TROCA (trocar mussarela catupiry, +R$7). Se a pizza não tem nem mussarela nem catupiry na base → é ADICIONAL pago (ingredient: "catupiry", +R$12).
 - "rúcula" sozinha → id="pizza-rucula-1" (mussarela, tomate seco, rúcula)
 - "rúcula com catupiry" / "rúcula ao catupiry" → id="pizza-rucula-2" (catupiry, tomate seco, rúcula)
 - "rúcula com mussarela de búfala" / "rúcula búfala" → id="pizza-rucula-3" (mussarela de búfala, tomate seco, rúcula) — NÃO adicione búfala como addon pois já é ingrediente do prato
