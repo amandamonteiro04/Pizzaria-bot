@@ -268,7 +268,18 @@ async function saveAndPrintOrder(phone: string, sessionPhone: string, log: (data
   }
 }
 
-router.post("/whatsapp/webhook", async (req, res) => {
+// Fila de processamento por telefone — garante que mensagens do mesmo cliente
+// sejam processadas em sequência, evitando condições de corrida.
+const phoneQueues = new Map<string, Promise<unknown>>();
+
+function enqueue<T>(phone: string, task: () => Promise<T>): Promise<T> {
+  const prev = phoneQueues.get(phone) ?? Promise.resolve();
+  const next = prev.then(task, task); // continua mesmo se a anterior falhou
+  phoneQueues.set(phone, next.then(() => {}, () => {}));
+  return next;
+}
+
+router.post("/whatsapp/webhook", (req, res) => {
   const { phone, message } = req.body as { phone: string; message: string };
 
   if (!phone || !message) {
@@ -276,6 +287,14 @@ router.post("/whatsapp/webhook", async (req, res) => {
     return;
   }
 
+  enqueue(phone, async () => {
+    await handleWebhook(phone, message, req, res);
+  }).catch(() => {
+    if (!res.headersSent) res.status(500).json({ error: "Internal error" });
+  });
+});
+
+async function handleWebhook(phone: string, message: string, req: import("express").Request, res: import("express").Response) {
   const session = getOrCreateSession(phone);
 
   if (message.toLowerCase() === "cancelar" || message.toLowerCase() === "cancel") {
@@ -592,7 +611,7 @@ router.post("/whatsapp/webhook", async (req, res) => {
   updateSession(phone, { history: updatedHistory.slice(-40) });
 
   res.json({ reply: agentResponse.message });
-});
+}
 
 router.get("/whatsapp/orders", async (req, res) => {
   const orders = await db.select().from(ordersTable).orderBy(ordersTable.createdAt);
