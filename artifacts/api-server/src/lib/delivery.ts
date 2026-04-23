@@ -87,6 +87,26 @@ const BAIRROS_GUARULHOS: Record<string, { lat: number; lng: number }> = {
 
 const NOMINATIM_HEADERS = { "User-Agent": "PizzariaLaPiacenza/1.0" };
 
+/** Consulta o OSRM para obter distância real de rota (em km) entre a loja e o destino.
+ *  Retorna null se a API não responder dentro do timeout. */
+async function getRoutingDistance(destLat: number, destLng: number): Promise<number | null> {
+  try {
+    const url = `http://router.project-osrm.org/route/v1/driving/`
+      + `${STORE_LNG},${STORE_LAT};${destLng},${destLat}?overview=false`;
+    const resp = await fetch(url, {
+      headers: NOMINATIM_HEADERS,
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!resp.ok) return null;
+    const data = await resp.json() as { routes?: Array<{ distance: number }> };
+    const meters = data.routes?.[0]?.distance;
+    if (!meters) return null;
+    return meters / 1000;
+  } catch {
+    return null;
+  }
+}
+
 function toRad(deg: number): number {
   return (deg * Math.PI) / 180;
 }
@@ -229,10 +249,12 @@ export async function calculateDeliveryFee(address: string): Promise<DeliveryInf
     }
 
     if (!coords) {
-      return computeFee(STORE_LAT, STORE_LNG);
+      return computeFee(STORE_LAT, STORE_LNG, null);
     }
 
-    return computeFee(coords.lat, coords.lng);
+    // Tenta obter distância real de rota via OSRM (mais preciso que haversine)
+    const routeKm = await getRoutingDistance(coords.lat, coords.lng);
+    return computeFee(coords.lat, coords.lng, routeKm);
 
   } catch (err) {
     logger.error({ err }, "Error geocoding address");
@@ -246,8 +268,10 @@ export async function calculateDeliveryFee(address: string): Promise<DeliveryInf
   }
 }
 
-function computeFee(lat: number, lng: number): DeliveryInfo {
-  const distanceKm = haversineDistance(STORE_LAT, STORE_LNG, lat, lng);
+function computeFee(lat: number, lng: number, routeKm: number | null): DeliveryInfo {
+  // Prefere distância real de rota (OSRM); usa haversine como fallback
+  const haversine = haversineDistance(STORE_LAT, STORE_LNG, lat, lng);
+  const distanceKm = routeKm !== null ? routeKm : haversine;
 
   if (distanceKm > MAX_DELIVERY_KM) {
     return {
