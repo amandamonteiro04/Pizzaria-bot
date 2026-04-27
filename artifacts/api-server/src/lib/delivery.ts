@@ -16,9 +16,11 @@ const DELIVERY_RATES = [
   { maxKm: 4.0,  fee: 1100 },
   { maxKm: 4.5,  fee: 1200 },
   { maxKm: 5.0,  fee: 1300 },
+  { maxKm: 6.0,  fee: 1400 },
+  { maxKm: 7.0,  fee: 1500 },
 ];
 
-const MAX_DELIVERY_KM = 5.0;
+const MAX_DELIVERY_KM = 7.0;
 
 // Tabela estática de bairros de Guarulhos com coordenadas verificadas pelo OSM.
 // Distâncias e taxas calculadas a partir das coordenadas CORRETAS da loja (Rua Maria Zintil, 207, Cocaia).
@@ -61,8 +63,8 @@ const BAIRROS_GUARULHOS: Record<string, { lat: number; lng: number }> = {
   "parque continental":    { lat: -23.4312902, lng: -46.5579110 },  // 3.87km → R$11
   "vila galvão":           { lat: -23.4523388, lng: -46.5620076 },  // 3.87km → R$11
 
-  // ~4-5km (R$11–R$13)
-  "ponte grande":          { lat: -23.4977563, lng: -46.5488997 },  // 6.11km → FORA
+  // ~6km (R$14)
+  "ponte grande":          { lat: -23.4977563, lng: -46.5488997 },  // 6.11km → R$14
 
   // Bairros adicionais (estimativas)
   "jardim maia":           { lat: -23.4550000, lng: -46.5080000 },
@@ -280,7 +282,7 @@ function computeFee(lat: number, lng: number, routeKm: number | null): DeliveryI
       distanceKm,
       fee: 0,
       feeText: "R$ 0,00",
-      message: `Infelizmente não entregamos nessa região. A distância (${distanceKm.toFixed(1)} km) está fora da nossa área de entrega (máximo 5 km).`,
+      message: `Infelizmente não entregamos nessa região. A distância (${distanceKm.toFixed(1)} km) está fora da nossa área de entrega (máximo 7 km).`,
     };
   }
 
