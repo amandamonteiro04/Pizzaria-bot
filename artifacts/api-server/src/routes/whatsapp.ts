@@ -691,8 +691,18 @@ async function handleWebhook(phone: string, message: string, req: import("expres
         }
 
         // Adicionais pagos por ingrediente (porção variável)
+        // Verifica se um ingrediente já é padrão do item (não cobrar)
+        const defaultIngNorm = (menuItem.defaultIngredients ?? []).map(d => d.toLowerCase());
+        const isDefaultIng = (ing: string): boolean => {
+          const ingN = ing.toLowerCase().trim();
+          return defaultIngNorm.some(di => di === ingN || di.includes(ingN) || ingN.includes(di));
+        };
+
         const addonModLabels: string[] = [];
         for (const addon of extracted.addons ?? []) {
+          // Se o ingrediente já é padrão do sabor, não cobra e não exibe como addon
+          if (isDefaultIng(addon.ingredient)) continue;
+
           const portion: AddonPortion = (addon.portion as AddonPortion) || "inteira";
           const addonPrice = calculateAddonPrice(addon.ingredient, portion, isBroto);
           if (addonPrice > 0) rawPrice += addonPrice;

@@ -316,7 +316,14 @@ REGRAS DE EXTRAÇÃO DE ADICIONAIS:
 - "borda recheada de catupiry/cream cheese/cheddar" → modifications: ["borda catupiry"/"borda cream cheese"/"borda cheddar"]
 - MASSA INTEGRAL + BORDA RECHEADA: Se a mensagem pedir os dois juntos ("massa integral com borda recheada", etc.), use intent="other" e items=[] — não é permitido combinar os dois. O atendente vai informar o cliente.
 - "borda vulcão" → modifications: ["borda vulcao catupiry"/"borda vulcao mussarela"/"borda vulcao cream cheese"/"borda vulcao cheddar"]
-- Se a pizza JÁ TEM o ingrediente na descrição do sabor, NÃO é addon. Ex: Frango 2 já tem catupiry.
+- Se o ingrediente pedido pelo cliente JÁ FAZ PARTE dos ingredientes padrão do sabor escolhido, NÃO extraia como addon — não é extra pago, o ingrediente já vem incluso.
+  Ex: "portuguesa com cebola" → cebola já está na Portuguesa 1 → NÃO é addon.
+  Ex: "atum 1 com cebola" → cebola já está no Atum 1 → NÃO é addon.
+  Ex: "frango 1 com cebola e ervilha" → ambos já estão no Frango 1 → NÃO são addons.
+  Ex: "frango 2 com catupiry" → catupiry já está no Frango 2 → NÃO é addon.
+  Ex: "calabresa 4 com catupiry" → catupiry já está na Calabresa 4 → NÃO é addon.
+  Ex: "baianinha com ovos" → ovos já estão na Baianinha → NÃO é addon.
+  Nesses casos, simplesmente extraia o item sem addon — o ingrediente já estará presente.
 
 OBSERVAÇÕES GERAIS DO CLIENTE (campo "notes"):
 - Toda observação de preparo ou preferência que não seja remoção de ingrediente nem addon pago deve ir no campo "notes" do item correspondente.
