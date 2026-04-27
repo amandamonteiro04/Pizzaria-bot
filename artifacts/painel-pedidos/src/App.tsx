@@ -162,24 +162,54 @@ function OrderCard({ order, onStatusChange, onPrint }: { order: Order; onStatusC
           </div>
 
           <div>
-            <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Itens</div>
-            <div className="space-y-1">
-              {(order.items ?? []).map((item, i) => (
-                <div key={i} className="text-sm">
-                  <span className="font-medium text-orange-600">{item.quantity}x</span> {item.name}
-                  <span className="text-gray-500 ml-2">{formatCurrency(item.unitPrice * item.quantity)}</span>
-                  {item.modifications && item.modifications.length > 0 && (
-                    <div className="text-xs text-gray-400 ml-4">
-                      {item.modifications.map((m, j) => <span key={j} className="mr-1">• {m}</span>)}
+            <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Itens</div>
+            <div className="space-y-2">
+              {(order.items ?? []).map((item, i) => {
+                const allMods = item.modifications ?? [];
+                const isAddon = (m: string) => {
+                  const l = m.toLowerCase();
+                  return l.startsWith("com ") || l.startsWith("trocar ") || l.startsWith("sem ") || l === "mais molho";
+                };
+                const flavorMods = allMods.filter(m => !isAddon(m));
+                const addonMods  = allMods.filter(m => isAddon(m));
+                return (
+                  <div key={i} className="text-sm bg-white rounded-lg border border-gray-100 px-3 py-2 shadow-sm">
+                    {/* Nome + quantidade + preço */}
+                    <div className="flex items-baseline justify-between gap-2">
+                      <div className="flex items-baseline gap-1.5 min-w-0">
+                        <span className="font-bold text-orange-500 shrink-0">{item.quantity}×</span>
+                        <span className="font-semibold text-gray-800 leading-tight">{item.name}</span>
+                      </div>
+                      <span className="text-gray-400 text-xs shrink-0 font-medium">{formatCurrency(item.unitPrice * item.quantity)}</span>
                     </div>
-                  )}
-                  {item.notes && (
-                    <div className="text-xs text-amber-700 ml-4 italic">
-                      📝 {item.notes}
-                    </div>
-                  )}
-                </div>
-              ))}
+                    {/* Modificações de sabor (pizza terços, meio a meio, etc.) */}
+                    {flavorMods.length > 0 && (
+                      <div className="mt-1 text-xs text-gray-500 leading-relaxed pl-1">
+                        {flavorMods.map((m, j) => (
+                          <div key={j}>• {m}</div>
+                        ))}
+                      </div>
+                    )}
+                    {/* Adicionais pagas — destaque visual */}
+                    {addonMods.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-1.5 pl-1">
+                        {addonMods.map((m, j) => (
+                          <span key={j} className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-xs font-semibold bg-orange-100 text-orange-700 border border-orange-200">
+                            + {m}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {/* Observações — destaque com fundo */}
+                    {item.notes && (
+                      <div className="mt-1.5 flex items-start gap-1.5 px-2 py-1.5 bg-amber-50 border border-amber-200 rounded-md">
+                        <span className="text-amber-500 shrink-0">📝</span>
+                        <span className="text-xs font-semibold text-amber-800 leading-snug">{item.notes}</span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
 
