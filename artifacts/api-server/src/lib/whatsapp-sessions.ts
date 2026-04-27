@@ -17,6 +17,11 @@ export type Session = {
   history: Array<{ role: "user" | "assistant"; content: string }>;
   createdAt: Date;
   updatedAt: Date;
+  // Modo humano
+  botPaused: boolean;
+  needsHuman: boolean;
+  lastCustomerMessage: string | null;
+  lastMessageAt: Date | null;
 };
 
 const sessions = new Map<string, Session>();
@@ -39,6 +44,10 @@ export function getOrCreateSession(phone: string): Session {
       history: [],
       createdAt: new Date(),
       updatedAt: new Date(),
+      botPaused: false,
+      needsHuman: false,
+      lastCustomerMessage: null,
+      lastMessageAt: null,
     };
     sessions.set(phone, session);
   }

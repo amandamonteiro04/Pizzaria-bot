@@ -1,5 +1,42 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import "./index.css";
+
+type Session = {
+  phone: string;
+  state: string;
+  customerName: string | null;
+  itemCount: number;
+  subtotal: number;
+  total: number;
+  updatedAt: string;
+  botPaused: boolean;
+  needsHuman: boolean;
+  lastCustomerMessage: string | null;
+  lastMessageAt: string | null;
+};
+
+function playAlertBeep() {
+  try {
+    const ctx = new AudioContext();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.4, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + 0.5);
+  } catch (_) {}
+}
+
+function sendBrowserNotification(phone: string, message: string | null) {
+  if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+  new Notification("⚠️ Atenção Humana Necessária", {
+    body: `${phone}${message ? `: "${message}"` : ""} — bot pausado`,
+    icon: "/favicon.ico",
+  });
+}
 
 type OrderItem = {
   name: string;
@@ -106,6 +143,22 @@ async function updateOrderStatus(id: number, status: string): Promise<void> {
 async function printOrder(id: number): Promise<{ success: boolean; message: string; receiptText: string }> {
   const res = await fetch(`${BASE}/whatsapp/orders/${id}/print`, { method: "POST" });
   return res.json() as Promise<{ success: boolean; message: string; receiptText: string }>;
+}
+
+async function fetchSessions(): Promise<Session[]> {
+  const res = await fetch(`${BASE}/whatsapp/sessions`);
+  if (!res.ok) return [];
+  const data = await res.json() as { sessions: Session[] };
+  return data.sessions ?? [];
+}
+
+async function toggleBotSession(phone: string): Promise<{ botPaused: boolean }> {
+  const res = await fetch(`${BASE}/whatsapp/sessions/${encodeURIComponent(phone)}/toggle-bot`, { method: "PATCH" });
+  return res.json() as Promise<{ botPaused: boolean }>;
+}
+
+async function resolveHuman(phone: string): Promise<void> {
+  await fetch(`${BASE}/whatsapp/sessions/${encodeURIComponent(phone)}/resolve`, { method: "PATCH" });
 }
 
 async function fetchDeliveryTime(): Promise<string> {
@@ -270,12 +323,25 @@ export default function App() {
   const [deliveryEditing, setDeliveryEditing] = useState(false);
   const [deliveryInput, setDeliveryInput] = useState("");
   const [deliverySaving, setDeliverySaving] = useState(false);
+  const [sessions, setSessions] = useState<Session[]>([]);
+  const knownNeedsHuman = useRef<Set<string>>(new Set());
 
   const load = useCallback(async () => {
-    const [o, s, dt] = await Promise.all([fetchOrders(), fetchStats(), fetchDeliveryTime()]);
+    const [o, s, dt, sess] = await Promise.all([fetchOrders(), fetchStats(), fetchDeliveryTime(), fetchSessions()]);
     setOrders(o);
     setStats(s);
     setDeliveryTime(dt);
+    setSessions(sess);
+    // Notificação para novas sessões que precisam de humano
+    sess.filter(s => s.needsHuman).forEach(s => {
+      if (!knownNeedsHuman.current.has(s.phone)) {
+        knownNeedsHuman.current.add(s.phone);
+        playAlertBeep();
+        sendBrowserNotification(s.phone, s.lastCustomerMessage);
+      }
+    });
+    // Remove da memória quem não precisa mais de humano
+    sess.filter(s => !s.needsHuman).forEach(s => knownNeedsHuman.current.delete(s.phone));
     setLoading(false);
   }, []);
 
@@ -289,8 +355,12 @@ export default function App() {
   };
 
   useEffect(() => {
+    // Solicita permissão de notificação do browser ao carregar
+    if (typeof Notification !== "undefined" && Notification.permission === "default") {
+      Notification.requestPermission().catch(() => {});
+    }
     load();
-    const interval = setInterval(load, 10000);
+    const interval = setInterval(load, 5000);
     return () => clearInterval(interval);
   }, [load]);
 
@@ -298,6 +368,19 @@ export default function App() {
     await updateOrderStatus(id, status);
     await load();
   };
+
+  const handleToggleBot = async (phone: string) => {
+    await toggleBotSession(phone);
+    await load();
+  };
+
+  const handleResolveHuman = async (phone: string) => {
+    await resolveHuman(phone);
+    await load();
+  };
+
+  const needsHumanSessions = sessions.filter(s => s.needsHuman || s.botPaused);
+  const activeSessions = sessions.filter(s => s.state !== "done" && s.state !== "confirmed");
 
   const handlePrint = async (id: number) => {
     const result = await printOrder(id);
@@ -443,6 +526,81 @@ export default function App() {
 
         {activeSection === "orders" && (
           <div>
+            {/* Seção de conversas que precisam de atenção humana */}
+            {needsHumanSessions.length > 0 && (
+              <div className="mb-5">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-xs font-semibold text-red-600 uppercase tracking-wide">⚠️ Atenção necessária</span>
+                  <span className="bg-red-500 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center">{needsHumanSessions.length}</span>
+                </div>
+                <div className="space-y-2">
+                  {needsHumanSessions.map(s => (
+                    <div key={s.phone} className="bg-white rounded-xl border-2 border-red-300 shadow-sm overflow-hidden">
+                      <div className="px-4 py-3 flex items-start justify-between gap-3">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-semibold text-gray-900">{s.customerName ?? s.phone}</span>
+                            {s.customerName && <span className="text-xs text-gray-400">{s.phone}</span>}
+                            {s.needsHuman && <span className="text-xs px-2 py-0.5 bg-red-100 text-red-700 border border-red-300 rounded-full font-semibold">Precisa de humano</span>}
+                            {s.botPaused && <span className="text-xs px-2 py-0.5 bg-gray-100 text-gray-600 border border-gray-300 rounded-full">Bot pausado</span>}
+                          </div>
+                          {s.lastCustomerMessage && (
+                            <div className="mt-1 text-sm text-gray-700 bg-gray-50 rounded-lg px-3 py-2 border border-gray-200 line-clamp-2">
+                              💬 {s.lastCustomerMessage}
+                            </div>
+                          )}
+                          {s.lastMessageAt && (
+                            <div className="text-xs text-gray-400 mt-1">{formatTime(s.lastMessageAt)}</div>
+                          )}
+                        </div>
+                        <div className="flex flex-col gap-1.5 shrink-0">
+                          <button
+                            onClick={() => handleToggleBot(s.phone)}
+                            className={`text-xs px-3 py-1.5 rounded-lg font-semibold border transition-colors ${s.botPaused ? "bg-green-100 text-green-700 border-green-300 hover:bg-green-200" : "bg-gray-100 text-gray-600 border-gray-300 hover:bg-gray-200"}`}
+                          >
+                            {s.botPaused ? "▶ Retomar bot" : "⏸ Pausar bot"}
+                          </button>
+                          {s.needsHuman && (
+                            <button
+                              onClick={() => handleResolveHuman(s.phone)}
+                              className="text-xs px-3 py-1.5 rounded-lg font-semibold border bg-red-50 text-red-600 border-red-200 hover:bg-red-100 transition-colors"
+                            >
+                              ✓ Resolver alerta
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Conversas ativas sem alerta — seção colapsável */}
+            {activeSessions.filter(s => !s.needsHuman && !s.botPaused).length > 0 && (
+              <div className="mb-4">
+                <div className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">
+                  💬 Conversas em andamento ({activeSessions.filter(s => !s.needsHuman && !s.botPaused).length})
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {activeSessions.filter(s => !s.needsHuman && !s.botPaused).map(s => (
+                    <div key={s.phone} className="bg-white rounded-lg border border-gray-200 shadow-sm px-3 py-2 flex items-center gap-2 text-sm">
+                      <span className="text-green-500 text-xs">🤖</span>
+                      <span className="font-medium text-gray-700">{s.customerName ?? s.phone}</span>
+                      <span className="text-xs text-gray-400">{s.itemCount > 0 ? `${s.itemCount} item(ns)` : s.state}</span>
+                      <button
+                        onClick={() => handleToggleBot(s.phone)}
+                        className="text-xs text-gray-400 hover:text-gray-600 border border-gray-200 rounded px-1.5 py-0.5"
+                        title="Pausar bot"
+                      >
+                        ⏸
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="flex items-center justify-between mb-4">
               <div className="flex bg-white rounded-xl border border-orange-200 overflow-hidden shadow-sm">
                 <button

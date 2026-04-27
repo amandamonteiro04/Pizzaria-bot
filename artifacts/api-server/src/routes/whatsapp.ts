@@ -2,7 +2,7 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { ordersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
-import { getOrCreateSession, updateSession, resetSession, getAllSessions } from "../lib/whatsapp-sessions";
+import { getOrCreateSession, updateSession, resetSession, getAllSessions, getSession } from "../lib/whatsapp-sessions";
 import { processMessage } from "../lib/ai-agent";
 import { calculateDeliveryFee } from "../lib/delivery";
 import { printOrder } from "../lib/thermal-printer";
@@ -378,8 +378,28 @@ router.post("/whatsapp/webhook", (req, res) => {
   });
 });
 
+// Palavras-chave que indicam que o cliente quer falar com um humano
+const NEEDS_HUMAN_KEYWORDS = ["atendente", "falar com pessoa", "falar com alguém", "humano", "responsável", "dono", "quero falar com"];
+
 async function handleWebhook(phone: string, message: string, req: import("express").Request, res: import("express").Response) {
   const session = getOrCreateSession(phone);
+
+  // Sempre atualiza a última mensagem do cliente
+  updateSession(phone, { lastCustomerMessage: message, lastMessageAt: new Date() });
+
+  // Bot pausado (modo humano): apenas registra a mensagem, não responde
+  if (session.botPaused) {
+    updateSession(phone, {
+      history: [...session.history, { role: "user", content: message }],
+      needsHuman: true,
+    });
+    res.json({ reply: "" });
+    return;
+  }
+
+  // Detecta pedido de atendente humano
+  const msgLower = message.toLowerCase();
+  const askedForHuman = NEEDS_HUMAN_KEYWORDS.some(kw => msgLower.includes(kw));
 
   if (message.toLowerCase() === "cancelar" || message.toLowerCase() === "cancel") {
     resetSession(phone);
@@ -477,6 +497,11 @@ async function handleWebhook(phone: string, message: string, req: import("expres
 
   const agentResponse = await processMessage(session, message, contextInfo || undefined);
   const { extractedData } = agentResponse;
+
+  // Se cliente pediu atendente OU bot não sabe lidar, marca needsHuman e pausa bot
+  if (askedForHuman || extractedData?.intent === "other") {
+    updateSession(phone, { needsHuman: true, botPaused: true });
+  }
 
   // Process items
   // Snapshot BEFORE this message — used to decide merge vs new-item.
@@ -918,10 +943,35 @@ router.get("/whatsapp/sessions", (req, res) => {
     state: s.state,
     customerName: s.customerName,
     itemCount: s.items.length,
+    subtotal: s.subtotal,
     total: s.total,
     updatedAt: s.updatedAt,
+    botPaused: s.botPaused,
+    needsHuman: s.needsHuman,
+    lastCustomerMessage: s.lastCustomerMessage,
+    lastMessageAt: s.lastMessageAt,
   }));
   res.json({ sessions });
+});
+
+// Alterna pausa do bot para uma sessão específica
+router.patch("/whatsapp/sessions/:phone/toggle-bot", (req, res) => {
+  const phone = decodeURIComponent(req.params["phone"] ?? "");
+  const session = getSession(phone);
+  if (!session) {
+    res.status(404).json({ error: "Session not found" });
+    return;
+  }
+  const botPaused = !session.botPaused;
+  updateSession(phone, { botPaused, needsHuman: botPaused ? session.needsHuman : false });
+  res.json({ botPaused });
+});
+
+// Limpa o alerta de needsHuman sem retomar o bot
+router.patch("/whatsapp/sessions/:phone/resolve", (req, res) => {
+  const phone = decodeURIComponent(req.params["phone"] ?? "");
+  updateSession(phone, { needsHuman: false });
+  res.json({ success: true });
 });
 
 router.post("/whatsapp/orders/:id/print", async (req, res) => {
