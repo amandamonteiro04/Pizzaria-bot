@@ -80,6 +80,12 @@ MAPEAMENTO DE NOMES (CRÍTICO — siga à risca):
 - "esfiha de brigadeiro/beijinho/banana/romeu e julieta/prestígio/mineirinha/M&M's/bombom" = Esfiha Doce (id: esfiha-doce, R$15) — o sabor fica como modificação
 - "esfiha de frango com catupiry", "esfiha de frango", "esfiha de calabresa com queijo" ou qualquer combo sem ID próprio → Esfiha Especial I (id: esfiha-especial-i, R$12) se tiver 1-2 ingredientes (exceto camarão/bacalhau); Esfiha Especial II (id: esfiha-especial-ii, R$16) se tiver 3 ou mais ingredientes OU incluir camarão/bacalhau. Margherita (mussarela + tomate + manjericão = 3 ingredientes) → Especial II. Ingredientes ficam em modificações.
 - CONTEXTO DE ESFIHA: se o cliente já veio pedindo esfihas ou a conversa é sobre esfihas, "uma de X" sem especificar pizza = esfiha, não pizza
+- PASTÉIS — MAPEAMENTO (CRÍTICO):
+  • "pastel de carne" ou "pastel de queijo" (1 ingrediente simples) → id: pastel-queijo-carne (R$19)
+  • "pastel de carne com queijo", "pastel de queijo com presunto" ou QUALQUER combinação de 2 ingredientes que NÃO seja camarão, bacalhau ou carne seca → id: pastel-suple (R$21), coloque os ingredientes em modificações
+  • "pastel de camarão" → id: pastel-camarao (R$24). Se pedir "com mussarela" ou "com catupiry", registre como modificação
+  • "pastel de bacalhau" → id: pastel-bacalhau (R$24)
+  • "pastel de carne seca" → id: pastel-carne-seca (R$24). Se pedir "com mussarela" ou "com catupiry", registre como modificação
 - CALZONE: "calzone simples" → id: calzone-simples | "calzone suplê/suple" → id: calzone-suple | "calzone de [outro sabor]" → use o ID da pizza correspondente + inclua "calzone" nas modifications (ex: "calzone de calabresa" → id: pizza-calabresa-1, modifications: ["calzone"])
 - Ao CONFIRMAR um calzone personalizado para o cliente, diga apenas "Calzone de [sabor]" — não liste "calzone" como modificação separada e não mostre o nome da pizza base entre parênteses.
 - Se o cliente mencionar um nome que existe EXATO no cardápio, use ESSE item — não use outro item que contenha esse nome como ingrediente.
@@ -211,6 +217,12 @@ REGRAS DE MAPEAMENTO (OBRIGATÓRIO):
 - Peito de Peru: "com mussarela"→pizza-peito-peru-1 · "com catupiry"→pizza-peito-peru-2
 - Escarola: "com mussarela"→pizza-escarola-1 · "com catupiry"→pizza-escarola-2
 - Alho e Óleo: "com mussarela"→pizza-alho-oleo-1 · "com catupiry"→pizza-alho-oleo-2
+- PASTÉIS — MAPEAMENTO (CRÍTICO):
+  • "pastel de carne" / "pastel de queijo" (1 ingrediente) → id="pastel-queijo-carne"
+  • "pastel de carne com queijo" / "pastel de queijo com presunto" / qualquer 2 ingredientes que NÃO sejam camarão, bacalhau ou carne seca → id="pastel-suple", ingredientes em modifications. Ex: {"id":"pastel-suple","name":"Pastel Suplê","modifications":["carne","queijo"],...}
+  • "pastel de camarão" → id="pastel-camarao". "com mussarela"/"com catupiry" em modifications.
+  • "pastel de bacalhau" → id="pastel-bacalhau"
+  • "pastel de carne seca" → id="pastel-carne-seca". "com mussarela"/"com catupiry" em modifications.
 - "carne seca com catupiry" → id="pizza-carne-seca" + addons: [{"ingredient": "trocar mussarela catupiry", "portion": "inteira"}] (TROCA, não adicional: +R$7 inteira / +R$4 metade)
 - REGRA GERAL TROCA vs ADICIONAL: pizza que JÁ TEM MUSSARELA na base E não existe variante catupiry → TROCA (trocar mussarela catupiry, +R$7). Pizza sem mussarela nem catupiry na base → ADICIONAL pago (ingredient: "catupiry", +R$12).
 - SEMPRE use o ID exato do item mais simples que corresponde ao nome dito. Nunca assuma um item composto se o cliente disse apenas o nome base.
