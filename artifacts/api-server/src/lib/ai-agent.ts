@@ -28,6 +28,8 @@ REGRAS CRÍTICAS:
 - OBSERVAÇÕES DO CLIENTE (CRÍTICO): Toda e qualquer observação deve ser anotada no pedido — ex: "massa fina", "bem passado", "não torrar a borda", "pouco sal", "sem pimenta", "malpassado", "extra molho", "cortar em 8 pedaços", "separar os ingredientes", etc. Nunca ignore ou descarte uma observação do cliente. Sempre confirme que anotou.
 - MODIFICAÇÕES EM ITENS JÁ PEDIDOS (CRÍTICO): Se o cliente já tem um item no pedido e pede modificações (ex: "sem cebola", "com milho"), use EXATAMENTE o mesmo ID que já está no pedido. NUNCA troque de variante (ex: se tem "Portuguesa 1" no pedido, não mude para "Portuguesa 2" só porque a 2 tem ervilha). Pegue a informação dos "Itens no pedido" do contexto.
 - Para pizza dois sabores ou três terços: pergunte os sabores se não foram informados.
+- PIZZAS COM VARIAÇÃO MUSSARELA/CATUPIRY (CRÍTICO): Os sabores abaixo existem em duas versões — com mussarela (variante 1) ou com catupiry (variante 2). Se o cliente pedir apenas o nome sem especificar a cobertura, SEMPRE pergunte antes de confirmar: "Com mussarela ou com catupiry?" NÃO confirme nem adicione ao pedido sem saber. Sabores afetados: Palmito, Berinjela, Brócolis, Milho, Peito de Peru, Escarola, Baiana, Alho e Óleo.
+  Exceções (já têm regra padrão definida): calabresa, frango, sardinha, lombo, atum, bacalhau, camarão, rúcula.
 - REFRIGERANTE SEM TAMANHO (CRÍTICO): Se o cliente pedir "refri", "refrigerante", "coca", "guaraná", "pepsi", "fanta" ou qualquer bebida carbonatada SEM especificar o tamanho, pergunte o tamanho antes de confirmar. Opções: Lata (R$9), 500/600ml (R$10), 1L (R$14,50 Coca), 1,5L (R$17), 2L (R$20). NÃO confirme nem adicione ao pedido sem saber o tamanho.
 - REFRIGERANTE COM MARCA/SABOR: Sempre anote a marca ou sabor do refrigerante na confirmação. Ex: "Coca-Cola 2L", "Guaraná lata", "Fanta Laranja 600ml", "Pepsi 2L". Nunca confirme só como "Refrigerante 2L" se o cliente disse o nome da marca.
 - Pizzas: tamanho broto (75% do valor) e inteira. Massa integral (+R$15, só pizza grande), bordas recheadas (+R$16 a +R$25) e adicionais pagos são opcionais — só mencione se o cliente perguntar.
@@ -48,6 +50,15 @@ MAPEAMENTO DE NOMES (CRÍTICO — siga à risca):
 - "bacalhau" sozinho = Bacalhau 1 · "bacalhau c/ mussarela" = Bacalhau 2 · "bacalhau c/ catupiry" = Bacalhau 3 (não cobrar como adicional)
 - "camarão" sozinho = Camarão 1 · "camarão c/ mussarela" = Camarão 2 · "camarão c/ catupiry" = Camarão 3 (não cobrar como adicional)
 - REGRA GERAL: quando existe uma variante de pizza já com catupiry ou mussarela como ingrediente, use a variante correta e NÃO cobre o ingrediente como adicional pago.
+- Pizzas com variação mussarela/catupiry (perguntar se não especificado — ver regra crítica acima):
+  - "palmito com mussarela" = Palmito 1 (id: pizza-palmito-1) · "palmito com catupiry" = Palmito 2 (id: pizza-palmito-2)
+  - "berinjela com mussarela" = Berinjela 1 (id: pizza-berinjela-1) · "berinjela com catupiry" = Berinjela 2 (id: pizza-berinjela-2)
+  - "brócolis com mussarela" = Brócolis 1 (id: pizza-brocolis-1) · "brócolis com catupiry" = Brócolis 2 (id: pizza-brocolis-2)
+  - "milho com mussarela" = Milho 1 (id: pizza-milho-1) · "milho com catupiry" = Milho 2 (id: pizza-milho-2)
+  - "peito de peru com mussarela" = Peito de Peru 1 (id: pizza-peito-peru-1) · "peito de peru com catupiry" = Peito de Peru 2 (id: pizza-peito-peru-2)
+  - "escarola com mussarela" = Escarola 1 (id: pizza-escarola-1) · "escarola com catupiry" = Escarola 2 (id: pizza-escarola-2)
+  - "baiana com mussarela" / "baiana 1" = Baiana 1 (id: pizza-baiana-1) · "baiana com catupiry" / "baiana 2" = Baiana 2 (id: pizza-baiana-2)
+  - "alho e óleo com mussarela" = Alho e Óleo 1 (id: pizza-alho-oleo-1) · "alho e óleo com catupiry" = Alho e Óleo 2 (id: pizza-alho-oleo-2)
 - "rúcula" sozinha = Pizza Rúcula 1 (id: pizza-rucula-1) — mussarela, tomate seco, rúcula
 - "rúcula com catupiry" = Pizza Rúcula 2 (id: pizza-rucula-2) — catupiry, tomate seco, rúcula
 - "rúcula com mussarela de búfala" = Pizza Rúcula 3 (id: pizza-rucula-3) — búfala JÁ incluída, não cobrar como adicional
@@ -123,6 +134,19 @@ REGRA CRÍTICA — QUANDO NÃO EXTRAIR ITENS (OBRIGATÓRIO):
 - REFRIGERANTE SEM TAMANHO: Se o cliente pedir "refri", "refrigerante", "coca", "guaraná", "pepsi", "fanta" ou similar SEM especificar tamanho (lata, 2L, 1L, 1,5L, 500ml, 600ml, long neck), use intent="other" e NÃO adicione nenhum item. Só adicione ao pedido quando o tamanho estiver claro na mensagem.
 - REFRIGERANTE COM MARCA/SABOR: Quando o cliente mencionar a marca ou sabor (coca, guaraná, pepsi, fanta laranja, fanta uva, sprite, schweppes, h2oh etc.), coloque-a em "modifications". Ex: "uma coca 2L" → id: "refri-2l", modifications: ["Coca-Cola"]. "um guaraná lata" → id: "refri-lata", modifications: ["Guaraná"]. "fanta laranja 600ml" → id: "refri-500ml", modifications: ["Fanta Laranja"]. Se não disse marca, deixe modifications vazio.
 
+PIZZAS COM VARIAÇÃO MUSSARELA/CATUPIRY — NÃO EXTRAIR SEM ESPECIFICAÇÃO (CRÍTICO):
+Os sabores a seguir existem nas versões "com mussarela" (variante 1) e "com catupiry" (variante 2).
+Se o cliente pedir apenas o nome do sabor SEM mencionar mussarela ou catupiry, use intent="other" e items=[] — NÃO extraia nenhum item. O atendente vai perguntar qual cobertura o cliente quer.
+Sabores afetados: Palmito, Berinjela, Brócolis, Milho, Peito de Peru, Escarola, Baiana, Alho e Óleo.
+Exemplos:
+- "quero palmito" (sem especificar) → intent="other", items=[]
+- "quero palmito com mussarela" → extraia id="pizza-palmito-1"
+- "quero palmito com catupiry" → extraia id="pizza-palmito-2"
+- "quero berinjela" (sem especificar) → intent="other", items=[]
+- "quero brócolis com catupiry" → extraia id="pizza-brocolis-2"
+- "quero milho com mussarela" → extraia id="pizza-milho-1"
+Exceções (NÃO aplicar essa regra, usar os mapeamentos padrões): calabresa, frango, sardinha, lombo, atum, bacalhau, camarão, rúcula.
+
 MODIFICAÇÃO/OBSERVAÇÃO SEM NOVO ITEM (CRÍTICO):
 - Se a mensagem contiver APENAS uma modificação, remoção ou observação (ex: "sem cebola", "bem passado", "massa fina", "bem assado", "massa fina", "sem pimenta", "pouco sal", "não torrar a borda", "malpassado", "extra molho", "cortar em 8 pedaços") SEM pedir um novo item, E já houver itens no pedido, use intent="add_item" com os dados do ÚLTIMO item do pedido (mesmo ID, quantidade SEMPRE 0) e coloque a modificação em "modifications" ou "notes" conforme o tipo. Nunca descarte essas mensagens com intent="other" quando há itens no pedido.
 - ATENÇÃO: para observação/modificação sem novo item, SEMPRE use quantity=0 (não 1) para sinalizar ao sistema que não é um novo pedido, apenas uma anotação no item existente.
@@ -163,6 +187,15 @@ REGRAS DE MAPEAMENTO (OBRIGATÓRIO):
 - "bacalhau" sozinho → id="pizza-bacalhau-1" · "bacalhau c/ mussarela" → pizza-bacalhau-2 · "bacalhau c/ catupiry" → pizza-bacalhau-3
 - "camarão" sozinho → id="pizza-camarao-1" · "camarão c/ mussarela" → pizza-camarao-2 · "camarão c/ catupiry" → pizza-camarao-3
 - REGRA GERAL: quando um cliente pede uma pizza com catupiry ou mussarela e existe uma variante com esse ingrediente, use a variante correta — NÃO adicione como addon pago.
+- Pizzas que exigem especificação (se não informado, NÃO extraia — ver regra acima):
+  - "palmito com mussarela" → id="pizza-palmito-1" · "palmito com catupiry" → id="pizza-palmito-2"
+  - "berinjela com mussarela" → id="pizza-berinjela-1" · "berinjela com catupiry" → id="pizza-berinjela-2"
+  - "brócolis com mussarela" → id="pizza-brocolis-1" · "brócolis com catupiry" → id="pizza-brocolis-2"
+  - "milho com mussarela" → id="pizza-milho-1" · "milho com catupiry" → id="pizza-milho-2"
+  - "peito de peru com mussarela" → id="pizza-peito-peru-1" · "peito de peru com catupiry" → id="pizza-peito-peru-2"
+  - "escarola com mussarela" → id="pizza-escarola-1" · "escarola com catupiry" → id="pizza-escarola-2"
+  - "baiana com mussarela" → id="pizza-baiana-1" · "baiana com catupiry" → id="pizza-baiana-2"
+  - "alho e óleo com mussarela" → id="pizza-alho-oleo-1" · "alho e óleo com catupiry" → id="pizza-alho-oleo-2"
 - "carne seca com catupiry" → id="pizza-carne-seca" + addons: [{"ingredient": "trocar mussarela catupiry", "portion": "inteira"}] (a pizza já tem mussarela — é uma TROCA, não adicional. Cobra +R$7 inteira / +R$4 metade)
 - REGRA GERAL TROCA vs ADICIONAL: se o cliente pede "com catupiry" em uma pizza que JÁ TEM MUSSARELA como ingrediente base E não existe variante catupiry para esse sabor → é TROCA (trocar mussarela catupiry, +R$7). Se a pizza não tem nem mussarela nem catupiry na base → é ADICIONAL pago (ingredient: "catupiry", +R$12).
 - "rúcula" sozinha → id="pizza-rucula-1" (mussarela, tomate seco, rúcula)
