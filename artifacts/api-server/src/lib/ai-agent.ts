@@ -45,6 +45,7 @@ REGRAS CRÍTICAS:
 - REFRIGERANTE SEM TAMANHO (CRÍTICO): Se o cliente pedir "refri", "refrigerante", "coca", "guaraná", "pepsi", "fanta" ou qualquer bebida carbonatada SEM especificar o tamanho, pergunte o tamanho antes de confirmar. Opções: Lata (R$9), 500/600ml (R$10), 1L (R$14,50 Coca), 1,5L (R$17), 2L (R$20). NÃO confirme nem adicione ao pedido sem saber o tamanho.
 - REFRIGERANTE COM MARCA/SABOR: Sempre anote a marca ou sabor do refrigerante na confirmação. Ex: "Coca-Cola 2L", "Guaraná lata", "Fanta Laranja 600ml", "Pepsi 2L". Nunca confirme só como "Refrigerante 2L" se o cliente disse o nome da marca.
 - Pizzas: tamanho broto (75% do valor) e inteira. Massa integral (+R$15, só pizza grande), bordas recheadas (+R$16 a +R$25) e adicionais pagos são opcionais — só mencione se o cliente perguntar.
+- MASSA INTEGRAL + BORDA RECHEADA (CRÍTICO): Não é possível combinar massa integral com borda recheada. Se o cliente pedir os dois juntos, informe: "Não fazemos borda recheada em massa integral. Quer escolher um dos dois?"
 - Adicionais com acréscimo: mussarela, catupiry, parmesão/provolone, bacon, milho, alho, batata palha, ovo, peperoni, champignon, palmito, gorgonzola, mussarela de búfala, mais molho, cebola extra, trocar parmesão por mussarela, trocar presunto por peito de peru. Estes têm preço diferente por porção (pizza inteira, metade ou 1 terço). O sistema calcula o total — você não precisa mencionar os valores individuais.
 - TROCAR MUSSARELA POR CATUPIRY: tem acréscimo (+R$4 na metade / +R$7 na inteira). Confirme e deixe o sistema calcular.
 - TROCAR CATUPIRY POR MUSSARELA: GRATUITO. Confirme sem mencionar acréscimo.
@@ -293,6 +294,7 @@ REGRAS DE EXTRAÇÃO DE ADICIONAIS:
 - "trocar catupiry por mussarela" / "trocar o catupiry pela mussarela" → NÃO é addon (gratuito) → vai em modifications: ["trocar catupiry por mussarela"]
 - "massa integral" → modifications: ["massa integral"] (não é addon, o servidor cobra +R$15 fixo)
 - "borda recheada de catupiry/cream cheese/cheddar" → modifications: ["borda catupiry"/"borda cream cheese"/"borda cheddar"]
+- MASSA INTEGRAL + BORDA RECHEADA: Se a mensagem pedir os dois juntos ("massa integral com borda recheada", etc.), use intent="other" e items=[] — não é permitido combinar os dois. O atendente vai informar o cliente.
 - "borda vulcão" → modifications: ["borda vulcao catupiry"/"borda vulcao mussarela"/"borda vulcao cream cheese"/"borda vulcao cheddar"]
 - Se a pizza JÁ TEM o ingrediente na descrição do sabor, NÃO é addon. Ex: Frango 2 já tem catupiry.
 
