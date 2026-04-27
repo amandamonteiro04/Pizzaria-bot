@@ -273,6 +273,26 @@ PIZZA MEIO A MEIO — REGRA ESPECIAL (CRÍTICO):
   {"id": "pizza-mussarela", "halfAndHalfWith": "pizza-calabresa-1", "name": "Mussarela / Calabresa 1 (meio a meio)", "quantity": 1, "modifications": ["meio a meio"], "addons": [], "notes": "massa fina"}
 - NUNCA extraia pizza meio a meio como dois itens separados. Sempre um único item com halfAndHalfWith.
 
+PIZZA TRÊS TERÇOS — REGRA ESPECIAL (CRÍTICO):
+- Pizza três terços = UMA pizza com três sabores. Extraia como UM ÚNICO item: id="pizza-tres-tercos", quantity=1.
+- Em "modifications" use EXATAMENTE TRÊS entradas separadas, uma por terço, no formato literal "1/3 <Nome>":
+  OBRIGATÓRIO: ["1/3 <NomeSabor1>", "1/3 <NomeSabor2>", "1/3 <NomeSabor3>"]
+  Use NOME LEGÍVEL — NUNCA o ID cru. Ex: "1/3 Calabresa 4" NÃO "1/3 pizza-calabresa-4".
+  NUNCA junte os três em uma só string como "3 terços: X + Y + Z".
+- Se houver addon num terço específico, incorpore-o NA PRÓPRIA modification desse terço adicionando " (com X)" ao final, E também coloque em "addons" com portion="terco" para cálculo do preço:
+  Ex: "milho extra na portuguesa" →
+    modification: "1/3 Portuguesa 1 (com milho)"
+    addons: [{"ingredient": "milho", "portion": "terco"}]
+- Exemplo EXATO — siga este formato sem variações:
+  Pedido: "três terços: calabresa com catupiry, frango com catupiry e portuguesa 1 com milho extra"
+  Resultado:
+  {"id": "pizza-tres-tercos", "name": "Três Terços", "quantity": 1,
+   "modifications": ["1/3 Calabresa 4", "1/3 Frango 2", "1/3 Portuguesa 1 (com milho)"],
+   "addons": [{"ingredient": "milho", "portion": "terco"}], "notes": ""}
+- NUNCA extraia três terços como três itens separados.
+- NUNCA crie uma única string juntando os três sabores — sempre três entradas separadas no array modifications.
+- Nunca adicione "com X" como entrada separada em modifications quando ele já estiver embutido na modification do terço.
+
 ADICIONAIS PAGOS — CAMPO "addons" (CRÍTICO):
 ${getAddonPricesText()}
 

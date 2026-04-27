@@ -713,6 +713,41 @@ async function handleWebhook(phone: string, message: string, req: import("expres
         const uniqueAddonLabels = addonModLabels.filter(l => !seen.has(l.toLowerCase()));
         let allMods = [...mods, ...uniqueAddonLabels];
 
+        // POST-PROCESSAMENTO TRÊS TERÇOS:
+        // 1. Resolve "1/3 <id>" → "1/3 <Nome>" (segurança caso AI use ID)
+        // 2. Remove labels de addon avulsos que já estão embutidos numa string de terço "(com X)"
+        if (menuItem.id === "pizza-tres-tercos") {
+          // Primeiro resolve IDs e descobre que labels já estão embutidos nos terços
+          const embeddedInTerco = new Set<string>();
+
+          allMods = allMods.map(mod => {
+            const m = mod.match(/^1\/3\s+(.+)$/);
+            if (m) {
+              const rest = m[1].trim();
+              // Resolve ID cru → Nome legível (segurança)
+              const foundById = MENU.find(mi => mi.id === rest || mi.id === rest.replace(/\s.*$/, "").toLowerCase());
+              const resolved = foundById ? `1/3 ${foundById.name}` : `1/3 ${rest}`;
+
+              // Extrai labels embutidos: "1/3 Portuguesa 1 (com milho)" → "com milho"
+              const parenMatch = resolved.match(/\(([^)]+)\)/g);
+              if (parenMatch) {
+                parenMatch.forEach(p => embeddedInTerco.add(p.replace(/[()]/g, "").toLowerCase()));
+              }
+              return resolved;
+            }
+            return mod;
+          });
+
+          // Remove labels avulsos de addon que já estão embutidos num terço
+          allMods = allMods.filter(mod => {
+            const lower = mod.toLowerCase();
+            // Se é uma entrada "1/3 ..." mantém sempre
+            if (lower.startsWith("1/3 ")) return true;
+            // Remove se o label avulso já aparece embutido (ex: "com milho" ⊆ "(com milho)")
+            return !Array.from(embeddedInTerco).some(embedded => embedded.includes(lower));
+          });
+        }
+
         // Calzone personalizado: quando uma pizza tem "calzone" nas mods,
         // renomeia para "Calzone de X" e remove "calzone" da lista de mods visíveis.
         let displayName = menuItem.name;
