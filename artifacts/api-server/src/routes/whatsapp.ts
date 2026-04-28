@@ -498,8 +498,8 @@ async function handleWebhook(phone: string, message: string, req: import("expres
   const agentResponse = await processMessage(session, message, contextInfo || undefined);
   const { extractedData } = agentResponse;
 
-  // Se cliente pediu atendente OU bot não sabe lidar, marca needsHuman e pausa bot
-  if (askedForHuman || extractedData?.intent === "other") {
+  // Pausa o bot SOMENTE quando o cliente pede atendente explicitamente
+  if (askedForHuman) {
     updateSession(phone, { needsHuman: true, botPaused: true });
   }
 
