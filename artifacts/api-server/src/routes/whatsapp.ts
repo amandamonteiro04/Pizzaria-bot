@@ -676,11 +676,18 @@ async function handleWebhook(phone: string, message: string, req: import("expres
         // Items com identityMods=true (ex: Esfiha Especial) têm mods que definem o produto —
         // cada pedido desses é sempre um item separado, nunca mesclado com outro igual.
         if (menuItem.identityMods) {
+          const mods = extracted.modifications || [];
+          // Para Esfihas Especiais, constrói nome descritivo com os ingredientes
+          let itemName = menuItem.name;
+          if (mods.length > 0 && menuItem.id.startsWith("esfiha-especial")) {
+            const flavor = mods.join(" com ");
+            itemName = `Esfiha de ${flavor}`;
+          }
           const orderItem: OrderItem = {
-            name: menuItem.name,
+            name: itemName,
             quantity: extracted.quantity || 1,
             unitPrice: menuItem.price,
-            modifications: extracted.modifications || [],
+            modifications: mods,
             notes: extracted.notes,
           };
           updatedItems.push(orderItem);

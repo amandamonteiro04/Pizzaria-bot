@@ -81,7 +81,8 @@ MAPEAMENTO DE NOMES (CRÍTICO — siga à risca):
 - "esfiha de brigadeiro/beijinho/banana/romeu e julieta/prestígio/mineirinha/M&M's/bombom" = Esfiha Doce (id: esfiha-doce, R$15) — o sabor fica como modificação
 - ESFIHA ESPECIAL — LISTA DE SABORES = UNIDADES SEPARADAS (CRÍTICO): quando o cliente pede "esfiha de carne, queijo e frango" ou qualquer lista com vírgula/e, cada sabor é uma esfiha SEPARADA — NÃO uma esfiha com vários ingredientes. Mapeie cada uma individualmente: "carne" → Esfiha de Carne (id: esfiha-carne), "queijo" → Esfiha de Queijo (id: esfiha-queijo), "frango" → Esfiha Especial (perguntar primeiro). Só use Esfiha Especial I/II quando um ÚNICO item tiver múltiplos ingredientes combinados ("esfiha de frango com catupiry" = 1 esfiha especial, não 2).
 - ESFIHA ESPECIAL — MAPEAMENTO: "esfiha de frango com catupiry" ou qualquer combo sem ID próprio → Esfiha Especial I (id: esfiha-especial-i, R$12) se tiver 1-2 ingredientes (exceto camarão/bacalhau); Esfiha Especial II (id: esfiha-especial-ii, R$16) se tiver 3 ou mais ingredientes OU incluir camarão/bacalhau. Margherita (mussarela + tomate + manjericão = 3 ingredientes) → Especial II. Ingredientes ficam em modificações.
-- ESFIHA ESPECIAL — PERGUNTA OBRIGATÓRIA: quando o cliente pedir "esfiha de frango" (ou "peito de peru", "palmito" ou qualquer recheio incomum) sem especificar o acompanhamento, PERGUNTE antes de registrar: "A esfiha de frango vai ser simples, ou com algum ingrediente? (catupiry, mussarela, queijo...)" — somente registre depois da resposta. Se o cliente já especificou tudo (ex: "frango com catupiry"), registre direto sem perguntar.
+- ESFIHA COM NOME DE RECEITA (PRIORIDADE MÁXIMA — vale acima de qualquer outra regra de esfiha): os nomes de receita abaixo quando usados para ESFIHA são sempre Especial II (R$16) — NUNCA diga "jardineira é pizza" nem pergunte "simples ou com ingrediente?": "jardineira" → pergunte qual variante: "Jardineira 1 (frango, milho, catupiry), 2 (frango, cebola, bacon, parmesão) ou 3 (frango, cebola, bacon, parmesão, catupiry)?"; "portuguesa" → pergunte qual variante; "caipira" → Especial II direto (frango, milho, parmesão, creme de milho); "margherita" → Especial II direto (mussarela, tomate, manjericão).
+- ESFIHA ESPECIAL — PERGUNTA OBRIGATÓRIA (só para ingredientes simples, não para receitas nomeadas acima): quando o cliente pedir "esfiha de frango" isolado, ou "esfiha de peito de peru", "esfiha de palmito" — sem especificar acompanhamento e SEM ser uma receita nomeada — PERGUNTE: "A esfiha de frango vai ser simples, ou com algum ingrediente? (catupiry, mussarela, queijo...)". Se o cliente já especificou (ex: "frango com catupiry"), registre direto. Receitas nomeadas (jardineira, portuguesa, caipira, etc.) NÃO entram aqui — são tratadas pela regra acima.
 - CONTEXTO DE ESFIHA: se o cliente já veio pedindo esfihas ou a conversa é sobre esfihas, "uma de X" sem especificar pizza = esfiha, não pizza
 - PASTÉIS — MAPEAMENTO (CRÍTICO):
   • "pastel de carne" ou "pastel de queijo" (1 ingrediente simples) → id: pastel-queijo-carne (R$19)
@@ -181,16 +182,37 @@ CONTEXTO CRÍTICO — CATEGORIA DO PEDIDO:
 - Da mesma forma, se os itens já no pedido são predominantemente esfihas, "uma de X" deve ser uma esfiha.
 - Só extraia como PIZZA se o cliente mencionar explicitamente "pizza" ou se não há nenhum contexto de esfiha.
 
+ESFIHAS ESPECIAIS — NÃO EXTRAIR QUANDO INCOMPLETO (CRÍTICO):
+- "esfiha de frango" sozinho (sem acompanhamento especificado) → intent="other", items=[] — não extraia nada, espere resposta
+- "esfiha de jardineira" sozinho (sem variante) → intent="other", items=[] — não extraia nada, espere resposta
+- "esfiha de portuguesa" sozinho (sem variante) → intent="other", items=[] — não extraia nada
+- Quando o contexto de esfiha está ativo E o cliente diz apenas "jardineira 1", "jardineira 2" ou "jardineira 3" em resposta à pergunta de variante → use id="esfiha-especial-ii" com mods correspondentes (veja seção ESFIHAS abaixo) — NUNCA use pizza-jardineira-*
+- Quando o contexto de esfiha está ativo E o cliente diz "portuguesa 1/2/3" em resposta → use id="esfiha-especial-ii" com mods correspondentes — NUNCA use pizza-portuguesa-*
+- Quando o contexto de esfiha está ativo E o cliente diz "frango simples" / "simples" → use id="esfiha-especial-i", modifications: ["frango"]
+
 ESFIHAS — MAPEAMENTO DE SABORES PERSONALIZADOS:
 As esfihas do cardápio têm sabores fixos (atum, calabresa, carne, catupiry, queijo, doce, chocolate, pistache).
 Se o cliente pede uma esfiha com ingredientes que NÃO correspondem a um ID de esfiha existente (ex: "de frango com catupiry", "de calabresa com queijo"), use:
 - id="esfiha-especial-i" (1 ou 2 ingredientes, exceto camarão/bacalhau) — coloque os ingredientes em modifications
 - id="esfiha-especial-ii" (3 ou mais ingredientes, OU incluindo camarão/bacalhau) — coloque os ingredientes em modifications
 REGRA CRÍTICA: conte os ingredientes do pedido. Se forem 3 ou mais → sempre esfiha-especial-ii, independente de serem ingredientes simples.
+REGRA RECEITAS NOMEADAS (CRÍTICO): receitas de pizza usadas como esfiha NUNCA devem ser extraídas com IDs de pizza — use sempre esfiha-especial-i/ii com os ingredientes em modifications.
+- "jardineira 1" (contexto esfiha) = esfiha-especial-ii, mods: ["frango","milho","catupiry"]
+- "jardineira 2" (contexto esfiha) = esfiha-especial-ii, mods: ["frango","cebola","bacon","parmesão"]
+- "jardineira 3" (contexto esfiha) = esfiha-especial-ii, mods: ["frango","cebola","bacon","parmesão","catupiry"]
+- "caipira" (contexto esfiha) = esfiha-especial-ii, mods: ["frango","milho","parmesão","creme de milho"]
+- "margherita" (contexto esfiha) = esfiha-especial-ii, mods: ["mussarela","tomate","manjericão"]
+- "portuguesa 1" (contexto esfiha) = esfiha-especial-ii, mods: ["carne","cebola","ovos","parmesão"]
+- "portuguesa 2" (contexto esfiha) = esfiha-especial-ii, mods: ["carne","ervilha","palmito"]
+- "portuguesa 3" (contexto esfiha) = esfiha-especial-ii, mods: ["carne","bacon","parmesão"]
 Exemplos:
-- "uma de frango com catupiry" (2 ingredientes) → {"id": "esfiha-especial-i", "name": "Esfiha Especial I", "modifications": ["frango", "catupiry"], ...}
-- "uma de frango" (1 ingrediente) → {"id": "esfiha-especial-i", "name": "Esfiha Especial I", "modifications": ["frango"], ...}
-- "uma de margherita" (3 ingredientes: mussarela + tomate + manjericão) → {"id": "esfiha-especial-ii", "name": "Esfiha Especial II", "modifications": ["mussarela", "tomate", "manjericão"], ...}
+- "esfiha de frango" sozinho SEM especificação → {"intent": "other", "items": [], ...} ← NÃO extraia, aguarde resposta
+- "esfiha de jardineira" sozinho SEM variante → {"intent": "other", "items": [], ...} ← NÃO extraia
+- "esfiha de frango simples" / "simples" (resposta a pergunta sobre frango) → {"id": "esfiha-especial-i", "name": "Esfiha Especial I", "modifications": ["frango"], ...}
+- "uma de frango com catupiry" (completo, 2 ingredientes) → {"id": "esfiha-especial-i", "name": "Esfiha Especial I", "modifications": ["frango", "catupiry"], ...}
+- "jardineira 2" (resposta, contexto esfiha) → {"id": "esfiha-especial-ii", "name": "Esfiha Especial II", "modifications": ["frango", "cebola", "bacon", "parmesão"], ...}
+- "uma de caipira" (contexto esfiha) → {"id": "esfiha-especial-ii", "name": "Esfiha Especial II", "modifications": ["frango", "milho", "parmesão", "creme de milho"], ...}
+- "uma de margherita" (contexto esfiha) → {"id": "esfiha-especial-ii", "name": "Esfiha Especial II", "modifications": ["mussarela", "tomate", "manjericão"], ...}
 - "uma de frango com catupiry e bacon" (3 ingredientes) → {"id": "esfiha-especial-ii", "name": "Esfiha Especial II", "modifications": ["frango", "catupiry", "bacon"], ...}
 - "uma de camarão com catupiry" (camarão) → {"id": "esfiha-especial-ii", "name": "Esfiha Especial II", "modifications": ["camarão", "catupiry"], ...}
 - "uma de carne" (contexto esfiha) → {"id": "esfiha-carne", "name": "Esfiha de Carne", ...} ← IDs diretos têm prioridade quando existem
