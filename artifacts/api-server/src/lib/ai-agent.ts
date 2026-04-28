@@ -41,6 +41,7 @@ REGRAS CRÍTICAS:
   • Portuguesa: "com cebola e ovos (Portuguesa 1), com ervilha e palmito (Portuguesa 2) ou com bacon e parmesão (Portuguesa 3)?"
   • Rúcula: "com mussarela, com catupiry ou com mussarela de búfala?"
   • Palmito, Berinjela, Brócolis, Milho, Peito de Peru, Escarola, Alho e Óleo: "com mussarela ou com catupiry?"
+  • Chocolate (pizza ou esfiha): APENAS se dito isolado sem tipo especificado. Se já veio com tipo ("chocolate ao leite", "chocolate avelã", "chocolate duo", "chocolate brigadeiro") → confirme direto sem perguntar. Se sozinho: pizza → "ao leite, com avelã, duo ou brigadeiro?"; esfiha → "ao leite, com avelã ou brigadeiro?"
   Exceção (não precisa perguntar): Sardinha sozinha = Sardinha 1 (com cebola).
 - REFRIGERANTE SEM TAMANHO (CRÍTICO): Se o cliente pedir "refri", "refrigerante", "coca", "guaraná", "pepsi", "fanta" ou qualquer bebida carbonatada SEM especificar o tamanho, pergunte o tamanho antes de confirmar. Opções: Lata (R$9), 500/600ml (R$10), 1L (R$14,50 Coca), 1,5L (R$17), 2L (R$20). NÃO confirme nem adicione ao pedido sem saber o tamanho.
 - REFRIGERANTE COM MARCA/SABOR: Sempre anote a marca ou sabor do refrigerante na confirmação. Ex: "Coca-Cola 2L", "Guaraná lata", "Fanta Laranja 600ml", "Pepsi 2L". Nunca confirme só como "Refrigerante 2L" se o cliente disse o nome da marca.
@@ -75,8 +76,8 @@ MAPEAMENTO DE NOMES (CRÍTICO — siga à risca):
 - Peito de Peru: sozinho → PERGUNTAR · "com mussarela" = Peito de Peru 1 (id: pizza-peito-peru-1) · "com catupiry" = Peito de Peru 2 (id: pizza-peito-peru-2)
 - Escarola: sozinha → PERGUNTAR · "com mussarela" = Escarola 1 (id: pizza-escarola-1) · "com catupiry" = Escarola 2 (id: pizza-escarola-2)
 - Alho e Óleo: sozinho → PERGUNTAR · "com mussarela" = Alho e Óleo 1 (id: pizza-alho-oleo-1) · "com catupiry" = Alho e Óleo 2 (id: pizza-alho-oleo-2)
-- "esfiha de chocolate ao leite" = Esfiha Chocolate ao Leite (id: esfiha-chocolate-leite, R$17)
-- "esfiha de chocolate com avelã" = Esfiha Chocolate com Avelã (id: esfiha-chocolate-avela, R$17)
+- Chocolate (pizza): sozinho → PERGUNTAR "ao leite, com avelã, duo ou brigadeiro?" · "ao leite" = Chocolate ao Leite (id: pizza-chocolate-leite, R$72) · "com avelã" / "avelã" = Chocolate com Avelã (id: pizza-chocolate-avela, R$72) · "duo" = Chocolate Duo (id: pizza-chocolate-duo, R$81) · "brigadeiro" = Brigadeiro (id: pizza-brigadeiro, R$67)
+- "esfiha de chocolate" sozinho → PERGUNTAR "ao leite, com avelã ou brigadeiro?" · "ao leite" = Esfiha Chocolate ao Leite (id: esfiha-chocolate-leite, R$17) · "com avelã" = Esfiha Chocolate com Avelã (id: esfiha-chocolate-avela, R$17) · "brigadeiro" = Esfiha Doce (id: esfiha-doce) com mods: ["brigadeiro"]
 - "esfiha de pistache" = Esfiha de Pistache (id: esfiha-pistache, R$17)
 - "esfiha de brigadeiro/beijinho/banana/romeu e julieta/prestígio/mineirinha/M&M's/bombom" = Esfiha Doce (id: esfiha-doce, R$15) — o sabor fica como modificação
 - ESFIHA ESPECIAL — LISTA DE SABORES = UNIDADES SEPARADAS (CRÍTICO): quando o cliente pede "esfiha de carne, queijo e frango" ou qualquer lista com vírgula/e, cada sabor é uma esfiha SEPARADA — NÃO uma esfiha com vários ingredientes. Mapeie cada uma individualmente: "carne" → Esfiha de Carne (id: esfiha-carne), "queijo" → Esfiha de Queijo (id: esfiha-queijo), "frango" → Esfiha Especial (perguntar primeiro). Só use Esfiha Especial I/II quando um ÚNICO item tiver múltiplos ingredientes combinados ("esfiha de frango com catupiry" = 1 esfiha especial, não 2).
@@ -171,6 +172,7 @@ Sabores afetados e o que requer especificação:
 - Portuguesa: "portuguesa" sozinha → não extraia. "com cebola e ovos"/"portuguesa 1"→pizza-portuguesa-1, "com ervilha e palmito"/"portuguesa 2"→pizza-portuguesa-2, "com bacon e parmesão"/"portuguesa 3"→pizza-portuguesa-3
 - Rúcula: "rúcula" sozinha → não extraia. "com mussarela"→pizza-rucula-1, "com catupiry"→pizza-rucula-2, "com búfala"/"rúcula búfala"→pizza-rucula-3
 - Palmito, Berinjela, Brócolis, Milho, Peito de Peru, Escarola, Alho e Óleo: sozinhos → não extraia. "com mussarela"→variante-1, "com catupiry"→variante-2
+- Chocolate (pizza): "chocolate" sozinho → não extraia. "ao leite"→pizza-chocolate-leite, "com avelã"/"avelã"→pizza-chocolate-avela, "duo"→pizza-chocolate-duo, "brigadeiro"→pizza-brigadeiro
 Exceção: Sardinha sozinha → extraia id="pizza-sardinha-1" (tem padrão definido).
 
 MODIFICAÇÃO/OBSERVAÇÃO SEM NOVO ITEM (CRÍTICO):
@@ -186,6 +188,8 @@ ESFIHAS ESPECIAIS — NÃO EXTRAIR QUANDO INCOMPLETO (CRÍTICO):
 - "esfiha de frango" sozinho (sem acompanhamento especificado) → intent="other", items=[] — não extraia nada, espere resposta
 - "esfiha de jardineira" sozinho (sem variante) → intent="other", items=[] — não extraia nada, espere resposta
 - "esfiha de portuguesa" sozinho (sem variante) → intent="other", items=[] — não extraia nada
+- "esfiha de chocolate" sozinho SEM tipo → intent="other", items=[]. Com tipo especificado: "ao leite"→esfiha-chocolate-leite, "com avelã"/"avelã"→esfiha-chocolate-avela, "brigadeiro"→esfiha-doce modifications:["brigadeiro"]
+- "chocolate" sozinho SEM tipo no contexto de PIZZA → intent="other", items=[]. Com tipo: "ao leite"→pizza-chocolate-leite, "avelã"→pizza-chocolate-avela, "duo"→pizza-chocolate-duo, "brigadeiro"→pizza-brigadeiro. Atenção: "chocolate brigadeiro", "chocolate ao leite", "chocolate duo" são completos — extraia normalmente.
 - Quando o contexto de esfiha está ativo E o cliente diz apenas "jardineira 1", "jardineira 2" ou "jardineira 3" em resposta à pergunta de variante → use id="esfiha-especial-ii" com mods correspondentes (veja seção ESFIHAS abaixo) — NUNCA use pizza-jardineira-*
 - Quando o contexto de esfiha está ativo E o cliente diz "portuguesa 1/2/3" em resposta → use id="esfiha-especial-ii" com mods correspondentes — NUNCA use pizza-portuguesa-*
 - Quando o contexto de esfiha está ativo E o cliente diz "frango simples" / "simples" → use id="esfiha-especial-i", modifications: ["frango"]
