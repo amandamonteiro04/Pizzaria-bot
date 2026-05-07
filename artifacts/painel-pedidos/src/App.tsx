@@ -33,6 +33,37 @@ function playAlertBeep() {
   } catch (_) {}
 }
 
+// Distinct urgent sound for WhatsApp disconnection: 3 descending pulses
+function playDisconnectBeep() {
+  try {
+    const ctx = new AudioContext();
+    const frequencies = [520, 420, 320];
+    frequencies.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = "square";
+      osc.frequency.value = freq;
+      const t = ctx.currentTime + i * 0.28;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.35, t + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.01, t + 0.22);
+      osc.start(t);
+      osc.stop(t + 0.25);
+    });
+  } catch (_) {}
+}
+
+function sendDisconnectNotification() {
+  if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+  new Notification("📵 WhatsApp Desconectado", {
+    body: "O WhatsApp da pizzaria foi desconectado. Reconecte pelo app Z-API.",
+    icon: "/favicon.ico",
+    requireInteraction: true,
+  });
+}
+
 function sendBrowserNotification(phone: string, message: string | null) {
   if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
   new Notification("⚠️ Atenção Humana Necessária", {
@@ -344,6 +375,8 @@ export default function App() {
     };
   } | null>(null);
   const [zapiCopied, setZapiCopied] = useState(false);
+  const [disconnectBanner, setDisconnectBanner] = useState<{ at: string } | null>(null);
+  const zapiConnectedRef = useRef<boolean | null>(null);
   const [printerSettingsOpen, setPrinterSettingsOpen] = useState(false);
   const [printerSettings, _setPrinterSettings] = useState<PrinterSettings>(loadSettings);
 
@@ -415,7 +448,26 @@ export default function App() {
   const fetchZapiStatus = useCallback(async () => {
     try {
       const res = await fetch(`${BASE}/zapi/status`);
-      if (res.ok) setZapiStatus(await res.json() as typeof zapiStatus extends null ? never : NonNullable<typeof zapiStatus>);
+      if (!res.ok) return;
+      const data = await res.json() as NonNullable<typeof zapiStatus>;
+      setZapiStatus(data);
+
+      const wasConnected = zapiConnectedRef.current;
+      const isNowConnected = data.connected;
+
+      // Transition: connected → disconnected
+      if (wasConnected === true && isNowConnected === false && data.configured) {
+        playDisconnectBeep();
+        sendDisconnectNotification();
+        setDisconnectBanner({ at: data.lastDisconnectedAt ?? new Date().toISOString() });
+      }
+
+      // Transition: disconnected → connected — clear banner
+      if (wasConnected === false && isNowConnected === true) {
+        setDisconnectBanner(null);
+      }
+
+      zapiConnectedRef.current = isNowConnected;
     } catch (_) {}
   }, []);
 
@@ -531,7 +583,36 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-orange-50">
-      <header className="bg-white border-b border-orange-200 sticky top-0 z-10 shadow-sm">
+
+      {/* WhatsApp disconnect alert banner — fixed, always on top */}
+      {disconnectBanner && (
+        <div className="fixed top-0 left-0 right-0 z-50 flex items-center gap-3 bg-red-600 text-white px-4 py-3 shadow-lg animate-[slideDown_0.3s_ease-out]">
+          <span className="text-2xl shrink-0 animate-pulse">📵</span>
+          <div className="flex-1 min-w-0">
+            <div className="font-bold text-sm">WhatsApp Desconectado!</div>
+            <div className="text-xs text-red-200">
+              Desconectado às {new Date(disconnectBanner.at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} — Abra o Z-API e escaneie o QR Code para reconectar.
+            </div>
+          </div>
+          <a
+            href="https://app.z-api.io"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="shrink-0 text-xs font-semibold bg-white text-red-700 rounded-lg px-3 py-1.5 hover:bg-red-50 transition-colors"
+          >
+            Abrir Z-API →
+          </a>
+          <button
+            onClick={() => setDisconnectBanner(null)}
+            className="shrink-0 text-red-200 hover:text-white text-lg leading-none ml-1"
+            aria-label="Fechar"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      <header className={`bg-white border-b border-orange-200 sticky z-10 shadow-sm ${disconnectBanner ? "top-[60px]" : "top-0"}`}>
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="w-9 h-9 bg-orange-500 rounded-xl flex items-center justify-center text-white text-xl">🍕</div>
