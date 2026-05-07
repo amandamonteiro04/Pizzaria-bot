@@ -323,12 +323,19 @@ export default function App() {
   const [simMsg, setSimMsg] = useState("");
   const [simReply, setSimReply] = useState<string | null>(null);
   const [simLoading, setSimLoading] = useState(false);
-  const [activeSection, setActiveSection] = useState<"orders" | "simulator">("orders");
+  const [activeSection, setActiveSection] = useState<"orders" | "simulator" | "integration">("orders");
   const [deliveryTime, setDeliveryTime] = useState("45-60 min");
   const [deliveryEditing, setDeliveryEditing] = useState(false);
   const [deliveryInput, setDeliveryInput] = useState("");
   const [deliverySaving, setDeliverySaving] = useState(false);
   const [sessions, setSessions] = useState<Session[]>([]);
+  const [zapiStatus, setZapiStatus] = useState<{
+    configured: boolean;
+    connected: boolean;
+    phone: string | null;
+    webhookUrl?: string;
+  } | null>(null);
+  const [zapiCopied, setZapiCopied] = useState(false);
   const [printerSettingsOpen, setPrinterSettingsOpen] = useState(false);
   const [printerSettings, _setPrinterSettings] = useState<PrinterSettings>(loadSettings);
 
@@ -397,6 +404,13 @@ export default function App() {
     }
   }, []);
 
+  const fetchZapiStatus = useCallback(async () => {
+    try {
+      const res = await fetch(`${BASE}/zapi/status`);
+      if (res.ok) setZapiStatus(await res.json() as typeof zapiStatus extends null ? never : NonNullable<typeof zapiStatus>);
+    } catch (_) {}
+  }, []);
+
   const load = useCallback(async () => {
     const [o, s, dt, sess] = await Promise.all([fetchOrders(), fetchStats(), fetchDeliveryTime(), fetchSessions()]);
 
@@ -448,9 +462,11 @@ export default function App() {
       Notification.requestPermission().catch(() => {});
     }
     load();
+    fetchZapiStatus();
     const interval = setInterval(load, 5000);
-    return () => clearInterval(interval);
-  }, [load]);
+    const zapiInterval = setInterval(fetchZapiStatus, 30000);
+    return () => { clearInterval(interval); clearInterval(zapiInterval); };
+  }, [load, fetchZapiStatus]);
 
   const handleStatusChange = async (id: number, status: string) => {
     await updateOrderStatus(id, status);
@@ -555,6 +571,13 @@ export default function App() {
             className={`px-4 py-2 text-sm font-medium rounded-t-lg border-b-2 transition-colors ${activeSection === "simulator" ? "border-orange-500 text-orange-600" : "border-transparent text-gray-500 hover:text-gray-700"}`}
           >
             Simulador WhatsApp
+          </button>
+          <button
+            onClick={() => { setActiveSection("integration"); fetchZapiStatus(); }}
+            className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-t-lg border-b-2 transition-colors ${activeSection === "integration" ? "border-orange-500 text-orange-600" : "border-transparent text-gray-500 hover:text-gray-700"}`}
+          >
+            Integração
+            <span className={`w-1.5 h-1.5 rounded-full ${zapiStatus?.connected ? "bg-green-500" : zapiStatus?.configured ? "bg-yellow-400" : "bg-gray-300"}`} />
           </button>
         </div>
       </header>
@@ -832,6 +855,157 @@ export default function App() {
                 <p className="mt-2">Compatible com WhatsApp Business API (Meta), Evolution API, Baileys, WPPConnect, etc.</p>
               </div>
             </div>
+          </div>
+        )}
+
+        {activeSection === "integration" && (
+          <div className="max-w-2xl mx-auto space-y-4">
+
+            {/* Status card */}
+            <div className="bg-white rounded-2xl border border-orange-100 shadow-sm overflow-hidden">
+              <div className="bg-gradient-to-r from-green-600 to-green-500 px-6 py-4 flex items-center gap-3">
+                <span className="text-3xl">💬</span>
+                <div className="text-white">
+                  <div className="font-bold text-lg leading-tight">Integração Z-API</div>
+                  <div className="text-green-100 text-xs">WhatsApp Business · Recebimento automático de pedidos</div>
+                </div>
+                <div className="ml-auto flex items-center gap-2">
+                  {zapiStatus?.connected ? (
+                    <span className="flex items-center gap-1.5 text-xs font-semibold bg-white/20 text-white rounded-full px-3 py-1">
+                      <span className="w-2 h-2 bg-green-300 rounded-full animate-pulse" />
+                      Conectado
+                    </span>
+                  ) : zapiStatus?.configured ? (
+                    <span className="flex items-center gap-1.5 text-xs font-semibold bg-white/20 text-white rounded-full px-3 py-1">
+                      <span className="w-2 h-2 bg-yellow-300 rounded-full" />
+                      Configurado
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-1.5 text-xs font-semibold bg-white/20 text-white rounded-full px-3 py-1">
+                      <span className="w-2 h-2 bg-gray-300 rounded-full" />
+                      Não configurado
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="p-6 space-y-4">
+                {/* WhatsApp number */}
+                {zapiStatus?.phone && (
+                  <div className="flex items-center gap-3 bg-green-50 border border-green-200 rounded-xl px-4 py-3">
+                    <span className="text-xl">📱</span>
+                    <div>
+                      <div className="text-xs text-green-600 font-semibold uppercase tracking-wide">Número conectado</div>
+                      <div className="font-bold text-green-800">{zapiStatus.phone}</div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Webhook URL */}
+                <div>
+                  <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">URL do Webhook (configurar na Z-API)</div>
+                  <div className="flex items-center gap-2">
+                    <code className="flex-1 bg-gray-900 text-green-400 text-xs px-4 py-3 rounded-xl font-mono truncate">
+                      {zapiStatus?.webhookUrl ?? `${BASE}/zapi/webhook`}
+                    </code>
+                    <button
+                      onClick={() => {
+                        const url = zapiStatus?.webhookUrl ?? `${BASE}/zapi/webhook`;
+                        navigator.clipboard.writeText(url).then(() => {
+                          setZapiCopied(true);
+                          setTimeout(() => setZapiCopied(false), 2000);
+                        });
+                      }}
+                      className="shrink-0 text-xs px-3 py-3 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium transition-colors"
+                    >
+                      {zapiCopied ? "✓ Copiado" : "📋 Copiar"}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Variables status */}
+                <div className="grid grid-cols-1 gap-2">
+                  {[
+                    { name: "ZAPI_INSTANCE_ID", label: "Instance ID", required: true },
+                    { name: "ZAPI_TOKEN", label: "Token", required: true },
+                    { name: "ZAPI_CLIENT_TOKEN", label: "Client-Token", required: false },
+                  ].map(v => (
+                    <div key={v.name} className="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-2.5 border border-gray-100">
+                      <div className="flex items-center gap-2">
+                        <code className="text-xs font-mono text-gray-700">{v.name}</code>
+                        {!v.required && <span className="text-xs text-gray-400">(opcional)</span>}
+                      </div>
+                      {zapiStatus?.configured && v.name !== "ZAPI_CLIENT_TOKEN" ? (
+                        <span className="text-xs font-semibold text-green-600 bg-green-100 px-2 py-0.5 rounded-full">✓ Definida</span>
+                      ) : (
+                        <span className="text-xs font-semibold text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">Não definida</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Setup instructions */}
+            <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-6">
+              <div className="font-bold text-gray-900 mb-4">📋 Como configurar passo a passo</div>
+              <ol className="space-y-4 text-sm text-gray-700">
+                <li className="flex gap-3">
+                  <span className="w-6 h-6 bg-orange-500 text-white rounded-full flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">1</span>
+                  <div>
+                    <div className="font-semibold">Crie uma conta na Z-API</div>
+                    <div className="text-gray-500 text-xs mt-0.5">Acesse <span className="font-mono text-orange-600">app.z-api.io</span> e crie uma instância de WhatsApp.</div>
+                  </div>
+                </li>
+                <li className="flex gap-3">
+                  <span className="w-6 h-6 bg-orange-500 text-white rounded-full flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">2</span>
+                  <div>
+                    <div className="font-semibold">Copie o Instance ID e o Token</div>
+                    <div className="text-gray-500 text-xs mt-0.5">Na dashboard da Z-API, vá em sua instância → encontre o <span className="font-mono">Instance ID</span> e o <span className="font-mono">Token</span>.</div>
+                  </div>
+                </li>
+                <li className="flex gap-3">
+                  <span className="w-6 h-6 bg-orange-500 text-white rounded-full flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">3</span>
+                  <div>
+                    <div className="font-semibold">Defina as variáveis de ambiente no Replit</div>
+                    <div className="text-gray-500 text-xs mt-0.5">Abra a aba <span className="font-mono text-orange-600">Secrets</span> no Replit e adicione:</div>
+                    <div className="mt-2 bg-gray-900 text-green-400 font-mono text-xs rounded-lg p-3 space-y-1">
+                      <div>ZAPI_INSTANCE_ID = <span className="text-yellow-300">sua-instance-id</span></div>
+                      <div>ZAPI_TOKEN = <span className="text-yellow-300">seu-token</span></div>
+                      <div className="text-gray-500"># Opcional — para segurança extra:</div>
+                      <div>ZAPI_CLIENT_TOKEN = <span className="text-yellow-300">seu-client-token</span></div>
+                    </div>
+                  </div>
+                </li>
+                <li className="flex gap-3">
+                  <span className="w-6 h-6 bg-orange-500 text-white rounded-full flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">4</span>
+                  <div>
+                    <div className="font-semibold">Configure o Webhook na Z-API</div>
+                    <div className="text-gray-500 text-xs mt-0.5">Na Z-API, vá em <span className="font-mono">Webhooks → On Message Received</span> e cole a URL acima.</div>
+                  </div>
+                </li>
+                <li className="flex gap-3">
+                  <span className="w-6 h-6 bg-orange-500 text-white rounded-full flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">5</span>
+                  <div>
+                    <div className="font-semibold">Conecte o WhatsApp</div>
+                    <div className="text-gray-500 text-xs mt-0.5">Na Z-API, escaneie o QR Code com o WhatsApp Business da pizzaria. Os pedidos passarão a chegar automaticamente aqui.</div>
+                  </div>
+                </li>
+              </ol>
+            </div>
+
+            {/* How it works */}
+            <div className="bg-blue-50 border border-blue-200 rounded-2xl p-5 text-sm text-blue-800">
+              <div className="font-semibold mb-2">⚡ Como funciona</div>
+              <div className="space-y-1.5 text-xs text-blue-700">
+                <p>1. Cliente envia mensagem no WhatsApp Business da pizzaria</p>
+                <p>2. Z-API encaminha a mensagem para o webhook <code className="bg-blue-100 px-1 rounded">/api/zapi/webhook</code></p>
+                <p>3. O bot de IA processa o pedido (mesmo bot do simulador)</p>
+                <p>4. A resposta é enviada de volta ao cliente via Z-API automaticamente</p>
+                <p>5. Pedidos confirmados aparecem neste painel em tempo real</p>
+              </div>
+            </div>
+
           </div>
         )}
       </main>
