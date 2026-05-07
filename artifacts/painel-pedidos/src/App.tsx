@@ -1,5 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import "./index.css";
+import { qzManager, loadSettings, saveSettings, type PrinterSettings } from "./lib/qz";
+import { buildReceipt, WIDTH_58MM, WIDTH_80MM } from "./lib/escpos";
+import { PrinterSettingsModal } from "./components/PrinterSettingsModal";
 
 type Session = {
   phone: string;
@@ -111,12 +114,6 @@ function formatTime(dateStr: string | null): string {
   return d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 }
 
-function formatDateTime(dateStr: string | null): string {
-  if (!dateStr) return "--";
-  const d = new Date(dateStr);
-  return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-}
-
 const BASE = "/api";
 
 async function fetchOrders(): Promise<Order[]> {
@@ -140,7 +137,7 @@ async function updateOrderStatus(id: number, status: string): Promise<void> {
   });
 }
 
-async function printOrder(id: number): Promise<{ success: boolean; message: string; receiptText: string }> {
+async function printOrderApi(id: number): Promise<{ success: boolean; message: string; receiptText: string }> {
   const res = await fetch(`${BASE}/whatsapp/orders/${id}/print`, { method: "POST" });
   return res.json() as Promise<{ success: boolean; message: string; receiptText: string }>;
 }
@@ -178,7 +175,17 @@ async function saveDeliveryTime(value: string): Promise<void> {
 
 const DELIVERY_PRESETS = ["20-30 min", "30-40 min", "40-60 min", "50-70 min", "60-80 min", "1h a 1h30", "1h30 a 2h"];
 
-function OrderCard({ order, onStatusChange, onPrint }: { order: Order; onStatusChange: (id: number, status: string) => void; onPrint: (id: number) => void }) {
+function OrderCard({
+  order,
+  onStatusChange,
+  onPrint,
+  printing,
+}: {
+  order: Order;
+  onStatusChange: (id: number, status: string) => void;
+  onPrint: (id: number) => void;
+  printing: boolean;
+}) {
   const [expanded, setExpanded] = useState(false);
 
   const paymentKey = order.paymentMethod?.toLowerCase() ?? "";
@@ -224,10 +231,9 @@ function OrderCard({ order, onStatusChange, onPrint }: { order: Order; onStatusC
                   return l.startsWith("com ") || l.startsWith("trocar ") || l.startsWith("sem ") || l === "mais molho";
                 };
                 const flavorMods = allMods.filter(m => !isAddon(m));
-                const addonMods  = allMods.filter(m => isAddon(m));
+                const addonMods = allMods.filter(m => isAddon(m));
                 return (
                   <div key={i} className="text-sm bg-white rounded-lg border border-gray-100 px-3 py-2 shadow-sm">
-                    {/* Nome + quantidade + preço */}
                     <div className="flex items-baseline justify-between gap-2">
                       <div className="flex items-baseline gap-1.5 min-w-0">
                         <span className="font-bold text-orange-500 shrink-0">{item.quantity}×</span>
@@ -235,7 +241,6 @@ function OrderCard({ order, onStatusChange, onPrint }: { order: Order; onStatusC
                       </div>
                       <span className="text-gray-400 text-xs shrink-0 font-medium">{formatCurrency(item.unitPrice * item.quantity)}</span>
                     </div>
-                    {/* Modificações de sabor (pizza terços, meio a meio, etc.) */}
                     {flavorMods.length > 0 && (
                       <div className="mt-1 text-xs text-gray-500 leading-relaxed pl-1">
                         {flavorMods.map((m, j) => (
@@ -243,7 +248,6 @@ function OrderCard({ order, onStatusChange, onPrint }: { order: Order; onStatusC
                         ))}
                       </div>
                     )}
-                    {/* Adicionais pagas — destaque visual */}
                     {addonMods.length > 0 && (
                       <div className="flex flex-wrap gap-1 mt-1.5 pl-1">
                         {addonMods.map((m, j) => (
@@ -253,7 +257,6 @@ function OrderCard({ order, onStatusChange, onPrint }: { order: Order; onStatusC
                         ))}
                       </div>
                     )}
-                    {/* Observações — destaque com fundo */}
                     {item.notes && (
                       <div className="mt-1.5 flex items-start gap-1.5 px-2 py-1.5 bg-amber-50 border border-amber-200 rounded-md">
                         <span className="text-amber-500 shrink-0">📝</span>
@@ -296,9 +299,10 @@ function OrderCard({ order, onStatusChange, onPrint }: { order: Order; onStatusC
             </div>
             <button
               onClick={() => onPrint(order.id)}
-              className="text-xs px-3 py-1 rounded-lg bg-orange-500 text-white font-medium hover:bg-orange-600 transition-colors"
+              disabled={printing}
+              className="flex items-center gap-1.5 text-xs px-3 py-1 rounded-lg bg-orange-500 text-white font-medium hover:bg-orange-600 disabled:opacity-60 transition-colors"
             >
-              Reimprimir
+              🖨 {printing ? "Imprimindo..." : "Reimprimir"}
             </button>
           </div>
         </div>
@@ -312,8 +316,9 @@ export default function App() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"all" | "active">("active");
-  const [printMsg, setPrintMsg] = useState<string | null>(null);
+  const [printMsg, setPrintMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [receiptModal, setReceiptModal] = useState<{ id: number; text: string } | null>(null);
+  const [printingId, setPrintingId] = useState<number | null>(null);
   const [simPhone, setSimPhone] = useState("5511999998888");
   const [simMsg, setSimMsg] = useState("");
   const [simReply, setSimReply] = useState<string | null>(null);
@@ -324,15 +329,93 @@ export default function App() {
   const [deliveryInput, setDeliveryInput] = useState("");
   const [deliverySaving, setDeliverySaving] = useState(false);
   const [sessions, setSessions] = useState<Session[]>([]);
+  const [printerSettingsOpen, setPrinterSettingsOpen] = useState(false);
+  const [printerSettings, _setPrinterSettings] = useState<PrinterSettings>(loadSettings);
+
+  const printerSettingsRef = useRef<PrinterSettings>(printerSettings);
   const knownNeedsHuman = useRef<Set<string>>(new Set());
+  const knownOrderIds = useRef<Set<number>>(new Set());
+  const initialLoaded = useRef(false);
+
+  const updatePrinterSettings = (s: PrinterSettings) => {
+    _setPrinterSettings(s);
+    printerSettingsRef.current = s;
+    saveSettings(s);
+  };
+
+  const showPrintMsg = (text: string, ok: boolean) => {
+    setPrintMsg({ text, ok });
+    setTimeout(() => setPrintMsg(null), 5000);
+  };
+
+  const doPrint = useCallback(async (order: Order, silent = false): Promise<void> => {
+    const settings = printerSettingsRef.current;
+
+    if (qzManager.isConnected() && settings.printerName) {
+      try {
+        const width = settings.paperWidth === "58mm" ? WIDTH_58MM : WIDTH_80MM;
+        const receipt = buildReceipt(
+          {
+            id: order.id,
+            customerName: order.customerName,
+            customerPhone: order.customerPhone,
+            address: order.address,
+            items: order.items,
+            subtotal: order.subtotal,
+            deliveryFee: order.deliveryFee,
+            total: order.total,
+            paymentMethod: order.paymentMethod,
+            notes: order.notes,
+            createdAt: order.createdAt,
+          },
+          width
+        );
+        for (let i = 0; i < settings.copies; i++) {
+          await qzManager.print(settings.printerName, receipt);
+        }
+        if (!silent) {
+          showPrintMsg(
+            `✓ ${settings.copies} via${settings.copies > 1 ? "s" : ""} impressa${settings.copies > 1 ? "s" : ""} (QZ Tray · ${settings.paperWidth})`,
+            true
+          );
+        }
+        return;
+      } catch (e) {
+        if (!silent) {
+          showPrintMsg("QZ Tray falhou — usando impressão via servidor", false);
+        }
+      }
+    }
+
+    // Fallback: API server print
+    const result = await printOrderApi(order.id);
+    if (!silent) {
+      showPrintMsg(result.message, result.success);
+      if (result.receiptText) {
+        setReceiptModal({ id: order.id, text: result.receiptText });
+      }
+    }
+  }, []);
 
   const load = useCallback(async () => {
     const [o, s, dt, sess] = await Promise.all([fetchOrders(), fetchStats(), fetchDeliveryTime(), fetchSessions()]);
+
+    // Detect new orders for auto-print
+    let newOrders: Order[] = [];
+    if (!initialLoaded.current) {
+      o.forEach(order => knownOrderIds.current.add(order.id));
+      initialLoaded.current = true;
+    } else {
+      newOrders = o.filter(order => !knownOrderIds.current.has(order.id));
+      o.forEach(order => knownOrderIds.current.add(order.id));
+    }
+
     setOrders(o);
     setStats(s);
     setDeliveryTime(dt);
     setSessions(sess);
-    // Notificação para novas sessões que precisam de humano
+
+    // Human attention notifications
     sess.filter(s => s.needsHuman).forEach(s => {
       if (!knownNeedsHuman.current.has(s.phone)) {
         knownNeedsHuman.current.add(s.phone);
@@ -340,10 +423,16 @@ export default function App() {
         sendBrowserNotification(s.phone, s.lastCustomerMessage);
       }
     });
-    // Remove da memória quem não precisa mais de humano
     sess.filter(s => !s.needsHuman).forEach(s => knownNeedsHuman.current.delete(s.phone));
     setLoading(false);
-  }, []);
+
+    // Auto-print new orders
+    if (printerSettingsRef.current.autoPrint && newOrders.length > 0) {
+      for (const newOrder of newOrders) {
+        await doPrint(newOrder, true);
+      }
+    }
+  }, [doPrint]);
 
   const handleDeliverySave = async (value: string) => {
     if (!value.trim()) return;
@@ -355,7 +444,6 @@ export default function App() {
   };
 
   useEffect(() => {
-    // Solicita permissão de notificação do browser ao carregar
     if (typeof Notification !== "undefined" && Notification.permission === "default") {
       Notification.requestPermission().catch(() => {});
     }
@@ -379,14 +467,15 @@ export default function App() {
     await load();
   };
 
-  const needsHumanSessions = sessions.filter(s => s.needsHuman || s.botPaused);
-  const activeSessions = sessions.filter(s => s.state !== "done" && s.state !== "confirmed");
-
   const handlePrint = async (id: number) => {
-    const result = await printOrder(id);
-    setPrintMsg(result.message);
-    setReceiptModal({ id, text: result.receiptText });
-    setTimeout(() => setPrintMsg(null), 5000);
+    const order = orders.find(o => o.id === id);
+    if (!order) return;
+    setPrintingId(id);
+    try {
+      await doPrint(order, false);
+    } finally {
+      setPrintingId(null);
+    }
   };
 
   const handleSimulate = async () => {
@@ -408,8 +497,13 @@ export default function App() {
     }
   };
 
+  const needsHumanSessions = sessions.filter(s => s.needsHuman || s.botPaused);
+  const activeSessions = sessions.filter(s => s.state !== "done" && s.state !== "confirmed");
   const activeOrders = orders.filter(o => !["done", "cancelled"].includes(o.status));
   const displayOrders = activeTab === "active" ? activeOrders : orders;
+
+  const qzConnected = qzManager.isConnected();
+  const autoPrintOn = printerSettings.autoPrint;
 
   return (
     <div className="min-h-screen bg-orange-50">
@@ -422,18 +516,38 @@ export default function App() {
               <div className="text-xs text-gray-500">Painel de Pedidos</div>
             </div>
           </div>
-          {stats && (
-            <div className="flex gap-4 text-right">
-              <div>
-                <div className="text-xs text-gray-500">Hoje</div>
-                <div className="font-bold text-orange-600">{stats.today.totalOrders} pedidos</div>
+          <div className="flex items-center gap-3">
+            {stats && (
+              <div className="flex gap-4 text-right">
+                <div>
+                  <div className="text-xs text-gray-500">Hoje</div>
+                  <div className="font-bold text-orange-600">{stats.today.totalOrders} pedidos</div>
+                </div>
+                <div>
+                  <div className="text-xs text-gray-500">Receita</div>
+                  <div className="font-bold text-green-600">{stats.today.totalRevenueText}</div>
+                </div>
               </div>
-              <div>
-                <div className="text-xs text-gray-500">Receita</div>
-                <div className="font-bold text-green-600">{stats.today.totalRevenueText}</div>
-              </div>
-            </div>
-          )}
+            )}
+            {/* Printer button */}
+            <button
+              onClick={() => setPrinterSettingsOpen(true)}
+              title="Configurar impressora térmica"
+              className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-xl border font-medium transition-colors ${
+                qzConnected
+                  ? autoPrintOn
+                    ? "border-green-300 bg-green-50 text-green-700 hover:bg-green-100"
+                    : "border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100"
+                  : "border-gray-200 bg-white text-gray-500 hover:bg-gray-50"
+              }`}
+            >
+              🖨
+              <span className="hidden sm:inline">
+                {qzConnected ? (autoPrintOn ? "Auto-imp. ON" : "Impressora OK") : "Impressora"}
+              </span>
+              <span className={`w-2 h-2 rounded-full shrink-0 ${qzConnected ? (autoPrintOn ? "bg-green-500" : "bg-blue-500") : "bg-gray-300"}`} />
+            </button>
+          </div>
         </div>
         <div className="max-w-4xl mx-auto px-4 pb-0 flex gap-1">
           <button
@@ -506,12 +620,14 @@ export default function App() {
       </div>
 
       <main className="max-w-4xl mx-auto px-4 py-6">
+        {/* Print feedback */}
         {printMsg && (
-          <div className="mb-4 p-3 bg-green-100 text-green-800 rounded-lg border border-green-300 text-sm font-medium">
-            {printMsg}
+          <div className={`mb-4 p-3 rounded-lg border text-sm font-medium ${printMsg.ok ? "bg-green-100 text-green-800 border-green-300" : "bg-red-100 text-red-800 border-red-300"}`}>
+            {printMsg.text}
           </div>
         )}
 
+        {/* Receipt modal (API fallback preview) */}
         {receiptModal && (
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setReceiptModal(null)}>
             <div className="bg-white rounded-xl shadow-2xl max-w-sm w-full p-6" onClick={e => e.stopPropagation()}>
@@ -526,7 +642,7 @@ export default function App() {
 
         {activeSection === "orders" && (
           <div>
-            {/* Seção de conversas que precisam de atenção humana */}
+            {/* Human attention sessions */}
             {needsHumanSessions.length > 0 && (
               <div className="mb-5">
                 <div className="flex items-center gap-2 mb-2">
@@ -576,7 +692,7 @@ export default function App() {
               </div>
             )}
 
-            {/* Conversas ativas sem alerta — seção colapsável */}
+            {/* Active sessions without alerts */}
             {activeSessions.filter(s => !s.needsHuman && !s.botPaused).length > 0 && (
               <div className="mb-4">
                 <div className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">
@@ -641,6 +757,7 @@ export default function App() {
                     order={order}
                     onStatusChange={handleStatusChange}
                     onPrint={handlePrint}
+                    printing={printingId === order.id}
                   />
                 ))}
               </div>
@@ -724,6 +841,14 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {/* Printer settings modal */}
+      <PrinterSettingsModal
+        open={printerSettingsOpen}
+        onClose={() => setPrinterSettingsOpen(false)}
+        settings={printerSettings}
+        onSettingsChange={updatePrinterSettings}
+      />
     </div>
   );
 }
