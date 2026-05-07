@@ -334,6 +334,14 @@ export default function App() {
     connected: boolean;
     phone: string | null;
     webhookUrl?: string;
+    lastDisconnectedAt?: string | null;
+    lastConnectedAt?: string | null;
+    features?: {
+      audioTranscription: boolean;
+      imageSupport: boolean;
+      deduplication: boolean;
+      reconnectionMonitoring: boolean;
+    };
   } | null>(null);
   const [zapiCopied, setZapiCopied] = useState(false);
   const [printerSettingsOpen, setPrinterSettingsOpen] = useState(false);
@@ -890,16 +898,63 @@ export default function App() {
               </div>
 
               <div className="p-6 space-y-4">
+
+                {/* Disconnect alert */}
+                {zapiStatus?.configured && !zapiStatus.connected && zapiStatus.lastDisconnectedAt && (
+                  <div className="flex items-start gap-3 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
+                    <span className="text-xl mt-0.5">⚠️</span>
+                    <div>
+                      <div className="text-sm font-semibold text-red-700">WhatsApp desconectado</div>
+                      <div className="text-xs text-red-600 mt-0.5">
+                        Última desconexão: {new Date(zapiStatus.lastDisconnectedAt).toLocaleString("pt-BR")}
+                      </div>
+                      <div className="text-xs text-red-500 mt-1">Abra o app Z-API e escaneie o QR Code novamente para reconectar.</div>
+                    </div>
+                  </div>
+                )}
+
                 {/* WhatsApp number */}
                 {zapiStatus?.phone && (
                   <div className="flex items-center gap-3 bg-green-50 border border-green-200 rounded-xl px-4 py-3">
                     <span className="text-xl">📱</span>
-                    <div>
+                    <div className="flex-1">
                       <div className="text-xs text-green-600 font-semibold uppercase tracking-wide">Número conectado</div>
                       <div className="font-bold text-green-800">{zapiStatus.phone}</div>
                     </div>
+                    {zapiStatus.lastConnectedAt && (
+                      <div className="text-right">
+                        <div className="text-xs text-green-500">Desde</div>
+                        <div className="text-xs font-medium text-green-700">{new Date(zapiStatus.lastConnectedAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</div>
+                      </div>
+                    )}
                   </div>
                 )}
+
+                {/* Feature badges */}
+                <div>
+                  <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Recursos ativos</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { icon: "🎤", label: "Transcrição de áudio", desc: "Whisper AI", active: true },
+                      { icon: "🖼️", label: "Suporte a imagens", desc: "usa legenda do WhatsApp", active: true },
+                      { icon: "🔁", label: "Anti-duplicação", desc: "dedup por messageId (60s)", active: true },
+                      { icon: "📡", label: "Monitor de conexão", desc: "detecta desconexão", active: true },
+                      { icon: "🤖", label: "Criação de pedido", desc: "automática via IA", active: true },
+                      { icon: "🖨️", label: "Impressão automática", desc: "2 vias ao confirmar", active: true },
+                      { icon: "✅", label: "Confirmação ao cliente", desc: "resposta automática", active: true },
+                      { icon: "🚫", label: "Ignora grupos", desc: "só chats diretos", active: true },
+                    ].map(f => (
+                      <div key={f.label} className="flex items-center gap-2.5 bg-gray-50 border border-gray-100 rounded-xl px-3 py-2.5">
+                        <span className="text-base">{f.icon}</span>
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-gray-700 leading-tight">{f.label}</div>
+                          <div className="text-[10px] text-gray-400 leading-tight truncate">{f.desc}</div>
+                        </div>
+                        <span className="ml-auto shrink-0 w-1.5 h-1.5 rounded-full bg-green-500" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
 
                 {/* Webhook URL */}
                 <div>
@@ -928,7 +983,7 @@ export default function App() {
                   {[
                     { name: "ZAPI_INSTANCE_ID", label: "Instance ID", required: true },
                     { name: "ZAPI_TOKEN", label: "Token", required: true },
-                    { name: "ZAPI_CLIENT_TOKEN", label: "Client-Token", required: false },
+                    { name: "ZAPI_CLIENT_TOKEN", label: "Client-Token (segurança extra)", required: false },
                   ].map(v => (
                     <div key={v.name} className="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-2.5 border border-gray-100">
                       <div className="flex items-center gap-2">

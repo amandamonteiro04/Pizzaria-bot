@@ -1,79 +1,220 @@
 import { Router } from "express";
-import { sendTextMessage, isZapiConfigured, getConnectionStatus } from "../lib/zapi";
+import {
+  sendTextMessage,
+  isZapiConfigured,
+  fetchConnectionStatus,
+  isDuplicate,
+  transcribeAudioFromUrl,
+  setConnectionState,
+  getConnectionStateLocal,
+} from "../lib/zapi";
 import { logger } from "../lib/logger";
 
 const router = Router();
 
-type ZapiTextPayload = {
-  phone: string;
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+type ZapiPayload = {
+  // Common
+  messageId?: string;
+  phone?: string;
   fromMe?: boolean;
   type?: string;
   senderName?: string;
   participantPhone?: string | null;
+  // Text
   text?: { message?: string };
+  // Audio
+  audio?: { audioUrl?: string; mimeType?: string; seconds?: number };
+  // Image
+  image?: { imageUrl?: string; caption?: string };
+  // Document
+  document?: { documentUrl?: string; caption?: string; fileName?: string };
+  // Video
+  video?: { videoUrl?: string; caption?: string };
+  // Sticker
+  sticker?: { stickerUrl?: string };
+  // Connection events
+  isConnected?: boolean;
 };
 
-// Webhook que recebe mensagens da Z-API
+// ─── Internal bot call ────────────────────────────────────────────────────────
+
+async function callInternalBot(
+  phone: string,
+  message: string,
+  name?: string,
+): Promise<string | null> {
+  const port = process.env["PORT"] ?? "8080";
+  const res = await fetch(`http://localhost:${port}/api/whatsapp/webhook`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phone, message, name }),
+  });
+
+  if (!res.ok) {
+    logger.error({ phone, status: res.status }, "Webhook interno retornou erro");
+    return null;
+  }
+
+  const data = await res.json() as { reply?: string };
+  return data.reply?.trim() ?? null;
+}
+
+// ─── Webhook ──────────────────────────────────────────────────────────────────
+
 router.post("/zapi/webhook", async (req, res) => {
-  // Responde 200 imediatamente para a Z-API não reenviar
+  // Respond 200 immediately so Z-API won't retry
   res.json({ received: true });
 
-  const body = req.body as ZapiTextPayload;
+  const body = req.body as ZapiPayload;
 
-  // Só processa mensagens recebidas de texto
+  // ── Connection / disconnection events ──────────────────────────────────────
+  if (body.type === "ConnectedCallback") {
+    setConnectionState({ connected: true, phone: body.phone, lastConnectedAt: new Date() });
+    logger.info({ phone: body.phone }, "Z-API: WhatsApp conectado");
+    return;
+  }
+
+  if (body.type === "DisconnectedCallback") {
+    setConnectionState({ connected: false, lastDisconnectedAt: new Date() });
+    logger.warn("Z-API: WhatsApp desconectado");
+    return;
+  }
+
+  // ── Only process incoming messages ─────────────────────────────────────────
   if (body.type !== "ReceivedCallback") return;
   if (body.fromMe) return;
-  if (!body.text?.message?.trim()) return;
 
-  // Ignora mensagens de grupos (participantPhone preenchido)
+  // Ignore group messages (participantPhone is set for groups)
   if (body.participantPhone) return;
 
   const phone = body.phone;
-  const message = body.text.message.trim();
+  if (!phone) return;
+
+  // ── Anti-duplication ───────────────────────────────────────────────────────
+  const messageId = body.messageId ?? `${phone}-${Date.now()}`;
+  if (isDuplicate(messageId)) {
+    logger.info({ phone, messageId }, "Z-API: mensagem duplicada ignorada");
+    return;
+  }
+
   const name = body.senderName ?? undefined;
 
-  logger.info({ phone, chars: message.length }, "Z-API mensagem recebida");
+  // ── Determine message content by type ──────────────────────────────────────
+  let message: string | null = null;
 
-  try {
-    // Reutiliza toda a lógica do bot chamando o webhook interno
-    const port = process.env["PORT"] ?? "8080";
-    const internalRes = await fetch(`http://localhost:${port}/api/whatsapp/webhook`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone, message, name }),
-    });
+  if (body.text?.message?.trim()) {
+    // Plain text
+    message = body.text.message.trim();
+    logger.info({ phone, chars: message.length }, "Z-API: mensagem de texto recebida");
 
-    if (!internalRes.ok) {
-      logger.error({ phone, status: internalRes.status }, "Webhook interno retornou erro");
+  } else if (body.audio?.audioUrl) {
+    // Audio — transcribe with Whisper
+    logger.info({ phone, seconds: body.audio.seconds }, "Z-API: áudio recebido, transcrevendo...");
+    try {
+      const transcription = await transcribeAudioFromUrl(body.audio.audioUrl);
+      if (!transcription.trim()) {
+        await sendTextMessage(phone, "Desculpe, não consegui entender o áudio. Pode escrever seu pedido? 😊");
+        return;
+      }
+      message = `[Áudio transcrito]: ${transcription}`;
+      logger.info({ phone, transcription }, "Z-API: áudio transcrito");
+    } catch (err) {
+      logger.error({ err, phone }, "Z-API: falha ao transcrever áudio");
+      await sendTextMessage(phone, "Desculpe, não consegui processar o áudio. Pode escrever seu pedido? 😊").catch(() => {});
       return;
     }
 
-    const data = await internalRes.json() as { reply?: string };
-    const reply = data.reply?.trim();
+  } else if (body.image?.imageUrl) {
+    // Image — use caption if available, otherwise ask for text
+    if (body.image.caption?.trim()) {
+      message = body.image.caption.trim();
+      logger.info({ phone }, "Z-API: imagem recebida com legenda");
+    } else {
+      logger.info({ phone }, "Z-API: imagem sem legenda ignorada");
+      await sendTextMessage(phone, "Recebi sua foto! Para fazer seu pedido, pode escrever o que deseja? 😊").catch(() => {});
+      return;
+    }
 
-    // Bot pausado ou sem resposta — não envia nada
+  } else if (body.document?.caption?.trim()) {
+    // Document with caption
+    message = body.document.caption.trim();
+
+  } else if (body.video?.caption?.trim()) {
+    // Video with caption
+    message = body.video.caption.trim();
+
+  } else if (body.sticker) {
+    // Sticker — friendly ignore
+    await sendTextMessage(phone, "😄 Para fazer seu pedido, é só escrever o que deseja!").catch(() => {});
+    return;
+
+  } else {
+    // Unknown/unsupported type — ignore silently
+    logger.info({ phone, type: body.type }, "Z-API: tipo de mensagem não suportado, ignorando");
+    return;
+  }
+
+  if (!message) return;
+
+  // ── Call bot and send reply ─────────────────────────────────────────────────
+  try {
+    const reply = await callInternalBot(phone, message, name);
+
+    // Empty reply means bot is paused or in "needs human" mode — don't send
     if (!reply) return;
 
     await sendTextMessage(phone, reply);
   } catch (err) {
-    logger.error({ err, phone }, "Erro ao processar mensagem Z-API");
+    logger.error({ err, phone }, "Z-API: erro ao processar mensagem");
   }
 });
 
-// Status da configuração Z-API (usado pelo painel)
+// ─── Status endpoint ─────────────────────────────────────────────────────────
+
 router.get("/zapi/status", async (req, res) => {
   const configured = isZapiConfigured();
-  if (!configured) {
-    res.json({ configured: false, connected: false, phone: null });
-    return;
-  }
-  const { connected, phone } = await getConnectionStatus();
+
   const domain = process.env["REPLIT_DEV_DOMAIN"];
   const webhookUrl = domain
     ? `https://${domain}/api/zapi/webhook`
     : `http://localhost:${process.env["PORT"] ?? "8080"}/api/zapi/webhook`;
 
-  res.json({ configured, connected, phone, webhookUrl });
+  if (!configured) {
+    res.json({ configured: false, connected: false, phone: null, webhookUrl });
+    return;
+  }
+
+  // Use in-memory state (updated via webhook events) as primary source
+  const local = getConnectionStateLocal();
+
+  // If we never received a connection event, poll Z-API API once
+  let connected = local.connected;
+  let phone = local.phone;
+  if (!local.lastConnectedAt && !local.lastDisconnectedAt) {
+    const polled = await fetchConnectionStatus();
+    connected = polled.connected;
+    phone = polled.phone;
+    if (connected) {
+      setConnectionState({ connected, phone, lastConnectedAt: new Date() });
+    }
+  }
+
+  res.json({
+    configured,
+    connected,
+    phone: phone ?? null,
+    webhookUrl,
+    lastDisconnectedAt: local.lastDisconnectedAt?.toISOString() ?? null,
+    lastConnectedAt: local.lastConnectedAt?.toISOString() ?? null,
+    features: {
+      audioTranscription: true,
+      imageSupport: true,
+      deduplication: true,
+      reconnectionMonitoring: true,
+    },
+  });
 });
 
 export default router;
