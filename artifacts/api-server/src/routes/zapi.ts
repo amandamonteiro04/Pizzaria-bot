@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   sendTextMessage,
   isZapiConfigured,
+  isClientTokenSet,
   fetchConnectionStatus,
   isDuplicate,
   transcribeAudioFromUrl,
@@ -48,7 +49,7 @@ async function callInternalBot(
   const port = process.env["PORT"] ?? "8080";
   const res = await fetch(`http://localhost:${port}/api/whatsapp/webhook`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-Source": "internal" },
     body: JSON.stringify({ phone, message, name }),
   });
 
@@ -89,8 +90,10 @@ router.post("/zapi/webhook", async (req, res) => {
   // Ignore group messages (participantPhone is set for groups)
   if (body.participantPhone) return;
 
-  const phone = body.phone;
-  if (!phone) return;
+  const rawPhone = body.phone;
+  if (!rawPhone) return;
+  // Sanitize: strip @c.us / @s.whatsapp.net that some Z-API versions append
+  const phone = rawPhone.replace(/@[a-z.]+$/i, "");
 
   // ── Anti-duplication ───────────────────────────────────────────────────────
   const messageId = body.messageId ?? `${phone}-${Date.now()}`;
@@ -203,6 +206,7 @@ router.get("/zapi/status", async (req, res) => {
 
   res.json({
     configured,
+    clientTokenSet: isClientTokenSet(),
     connected,
     phone: phone ?? null,
     webhookUrl,

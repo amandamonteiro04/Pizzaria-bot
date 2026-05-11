@@ -367,6 +367,7 @@ export default function App() {
     webhookUrl?: string;
     lastDisconnectedAt?: string | null;
     lastConnectedAt?: string | null;
+    clientTokenSet?: boolean;
     features?: {
       audioTranscription: boolean;
       imageSupport: boolean;
@@ -1062,19 +1063,21 @@ export default function App() {
                 {/* Variables status */}
                 <div className="grid grid-cols-1 gap-2">
                   {[
-                    { name: "ZAPI_INSTANCE_ID", label: "Instance ID", required: true },
-                    { name: "ZAPI_TOKEN", label: "Token", required: true },
-                    { name: "ZAPI_CLIENT_TOKEN", label: "Client-Token (segurança extra)", required: false },
+                    { name: "ZAPI_INSTANCE_ID", key: "instanceId", label: "Instance ID", desc: "Identificador da instância" },
+                    { name: "ZAPI_TOKEN", key: "token", label: "Token", desc: "Token da instância" },
+                    { name: "ZAPI_CLIENT_TOKEN", key: "clientToken", label: "Client-Token", desc: "Obrigatório para envio de mensagens" },
                   ].map(v => (
-                    <div key={v.name} className="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-2.5 border border-gray-100">
-                      <div className="flex items-center gap-2">
+                    <div key={v.name} className={`flex items-center justify-between rounded-xl px-4 py-2.5 border ${zapiStatus?.configured && v.key === "clientToken" && !zapiStatus.features ? "bg-red-50 border-red-200" : "bg-gray-50 border-gray-100"}`}>
+                      <div className="flex-1 min-w-0">
                         <code className="text-xs font-mono text-gray-700">{v.name}</code>
-                        {!v.required && <span className="text-xs text-gray-400">(opcional)</span>}
+                        <div className="text-[10px] text-gray-400 leading-tight">{v.desc}</div>
                       </div>
-                      {zapiStatus?.configured && v.name !== "ZAPI_CLIENT_TOKEN" ? (
-                        <span className="text-xs font-semibold text-green-600 bg-green-100 px-2 py-0.5 rounded-full">✓ Definida</span>
+                      {zapiStatus?.configured && v.key !== "clientToken" ? (
+                        <span className="ml-2 shrink-0 text-xs font-semibold text-green-600 bg-green-100 px-2 py-0.5 rounded-full">✓ Definida</span>
+                      ) : zapiStatus?.clientTokenSet && v.key === "clientToken" ? (
+                        <span className="ml-2 shrink-0 text-xs font-semibold text-green-600 bg-green-100 px-2 py-0.5 rounded-full">✓ Definida</span>
                       ) : (
-                        <span className="text-xs font-semibold text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">Não definida</span>
+                        <span className="ml-2 shrink-0 text-xs font-semibold text-orange-600 bg-orange-50 px-2 py-0.5 rounded-full">⚠ Obrigatória</span>
                       )}
                     </div>
                   ))}

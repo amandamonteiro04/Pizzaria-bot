@@ -7,6 +7,10 @@ export function isZapiConfigured(): boolean {
   return !!(process.env["ZAPI_INSTANCE_ID"] && process.env["ZAPI_TOKEN"]);
 }
 
+export function isClientTokenSet(): boolean {
+  return !!process.env["ZAPI_CLIENT_TOKEN"];
+}
+
 function getBaseUrl(): string {
   const instanceId = process.env["ZAPI_INSTANCE_ID"]!;
   const token = process.env["ZAPI_TOKEN"]!;

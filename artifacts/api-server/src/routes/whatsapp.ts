@@ -10,6 +10,7 @@ import { MENU, calculateAddonPrice } from "../lib/menu";
 import type { MenuItem, AddonPortion } from "../lib/menu";
 import type { OrderItem } from "@workspace/db";
 import { getDeliveryTime } from "../lib/store-config";
+import { sendTextMessage, isZapiConfigured } from "../lib/zapi";
 
 const router = Router();
 
@@ -369,6 +370,27 @@ router.post("/whatsapp/webhook", (req, res) => {
   if (!phone || !message) {
     res.status(400).json({ error: "phone and message are required" });
     return;
+  }
+
+  // Detect if this is an internal call (from callInternalBot in zapi.ts)
+  const isInternal = req.headers["x-source"] === "internal";
+
+  // If called externally AND Z-API is configured, intercept res.json to also
+  // send the reply back to the customer via Z-API send-text.
+  // This handles the case where Z-API is configured to call this endpoint
+  // directly instead of /api/zapi/webhook.
+  if (!isInternal && isZapiConfigured()) {
+    const originalJson = res.json.bind(res) as typeof res.json;
+    (res.json as unknown as (body: unknown) => typeof res) = (data: unknown) => {
+      const reply = (data as { reply?: string })?.reply?.trim();
+      if (reply) {
+        const cleanPhone = phone.replace(/@[a-z.]+$/i, ""); // strip @c.us if present
+        sendTextMessage(cleanPhone, reply).catch((err: unknown) =>
+          req.log.error({ err, phone: cleanPhone }, "Z-API: falha ao enviar resposta do webhook direto"),
+        );
+      }
+      return originalJson(data);
+    };
   }
 
   enqueue(phone, async () => {
