@@ -221,4 +221,59 @@ router.get("/zapi/status", async (req, res) => {
   });
 });
 
+// ─── Test send endpoint (diagnóstico) ────────────────────────────────────────
+
+router.post("/zapi/test-send", async (req, res) => {
+  const { phone, message } = req.body as { phone?: string; message?: string };
+
+  if (!phone || !message) {
+    res.status(400).json({ error: "phone e message são obrigatórios" });
+    return;
+  }
+
+  if (!isZapiConfigured()) {
+    res.status(503).json({ error: "Z-API não configurado (ZAPI_INSTANCE_ID ou ZAPI_TOKEN ausentes)" });
+    return;
+  }
+
+  const instanceId = process.env["ZAPI_INSTANCE_ID"];
+  const token = process.env["ZAPI_TOKEN"];
+  const clientToken = process.env["ZAPI_CLIENT_TOKEN"];
+  const url = `https://api.z-api.io/instances/${instanceId}/token/${token}/send-text`;
+  const cleanPhone = phone.replace(/@[a-z.]+$/i, "");
+
+  try {
+    const zapiRes = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(clientToken ? { "Client-Token": clientToken } : {}),
+      },
+      body: JSON.stringify({ phone: cleanPhone, message }),
+    });
+
+    const bodyText = await zapiRes.text();
+    let bodyJson: unknown;
+    try { bodyJson = JSON.parse(bodyText); } catch { bodyJson = bodyText; }
+
+    req.log.info({ phone: cleanPhone, status: zapiRes.status, body: bodyJson }, "Z-API test-send");
+
+    res.json({
+      ok: zapiRes.ok,
+      status: zapiRes.status,
+      response: bodyJson,
+      debug: {
+        url,
+        phone: cleanPhone,
+        hasClientToken: !!clientToken,
+        instanceId,
+      },
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    req.log.error({ err, phone: cleanPhone }, "Z-API test-send falhou");
+    res.status(500).json({ error: msg });
+  }
+});
+
 export default router;

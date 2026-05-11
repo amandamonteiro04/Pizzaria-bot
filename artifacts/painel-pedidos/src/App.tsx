@@ -376,6 +376,9 @@ export default function App() {
     };
   } | null>(null);
   const [zapiCopied, setZapiCopied] = useState(false);
+  const [testSendPhone, setTestSendPhone] = useState("");
+  const [testSendResult, setTestSendResult] = useState<{ ok: boolean; status: number; response: unknown; debug?: unknown } | null>(null);
+  const [testSendLoading, setTestSendLoading] = useState(false);
   const [disconnectBanner, setDisconnectBanner] = useState<{ at: string } | null>(null);
   const zapiConnectedRef = useRef<boolean | null>(null);
   const [printerSettingsOpen, setPrinterSettingsOpen] = useState(false);
@@ -1084,6 +1087,53 @@ export default function App() {
                 </div>
               </div>
             </div>
+
+            {/* Test send */}
+            {zapiStatus?.configured && zapiStatus.clientTokenSet && (
+              <div className="bg-white rounded-2xl border border-blue-100 shadow-sm p-6">
+                <div className="font-bold text-gray-900 mb-1">🧪 Testar envio de mensagem</div>
+                <div className="text-xs text-gray-500 mb-4">Envia uma mensagem de teste diretamente pelo Z-API para verificar se o envio está funcionando.</div>
+                <div className="flex gap-2">
+                  <input
+                    type="tel"
+                    placeholder="Número com DDD (ex: 5511999999999)"
+                    value={testSendPhone}
+                    onChange={e => setTestSendPhone(e.target.value.replace(/\D/g, ""))}
+                    className="flex-1 border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
+                  />
+                  <button
+                    disabled={testSendLoading || testSendPhone.length < 10}
+                    onClick={async () => {
+                      setTestSendLoading(true);
+                      setTestSendResult(null);
+                      try {
+                        const r = await fetch(`${BASE}/zapi/test-send`, {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ phone: testSendPhone, message: "✅ Teste do bot - envio funcionando!" }),
+                        });
+                        const data = await r.json() as typeof testSendResult;
+                        setTestSendResult(data);
+                      } catch {
+                        setTestSendResult({ ok: false, status: 0, response: "Erro de rede" });
+                      } finally {
+                        setTestSendLoading(false);
+                      }
+                    }}
+                    className="shrink-0 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-sm font-semibold transition-colors"
+                  >
+                    {testSendLoading ? "Enviando..." : "Enviar teste"}
+                  </button>
+                </div>
+                {testSendResult && (
+                  <div className={`mt-3 rounded-xl px-4 py-3 text-xs font-mono whitespace-pre-wrap break-all ${testSendResult.ok ? "bg-green-50 text-green-800 border border-green-200" : "bg-red-50 text-red-800 border border-red-200"}`}>
+                    {testSendResult.ok
+                      ? `✅ Enviado com sucesso!\nID: ${(testSendResult.response as Record<string, string>)?.messageId ?? "-"}`
+                      : `❌ Erro ${testSendResult.status}\n${JSON.stringify(testSendResult.response, null, 2)}`}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Setup instructions */}
             <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-6">
