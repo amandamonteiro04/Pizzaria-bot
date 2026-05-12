@@ -180,11 +180,33 @@ export function PrinterSettingsModal({ open, onClose, settings, onSettingsChange
             {statusMsg && (
               <div className="mt-2 text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
                 {statusMsg}
-                {status === 'error' && (
-                  <div className="mt-1 text-red-500">
-                    Baixe o QZ Tray em <span className="font-mono">qz.io</span> e inicie o aplicativo.
-                  </div>
-                )}
+              </div>
+            )}
+            {status === 'error' && (
+              <div className="mt-2 text-xs bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5 space-y-2">
+                <div className="font-semibold text-amber-800">Passos para conectar:</div>
+                <ol className="space-y-1.5 text-amber-700 list-none">
+                  <li className="flex gap-1.5"><span className="font-bold shrink-0">1.</span>Verifique que o QZ Tray está aberto e rodando na bandeja do sistema.</li>
+                  <li className="flex gap-1.5">
+                    <span className="font-bold shrink-0">2.</span>
+                    <span>
+                      Abra uma nova aba e acesse{' '}
+                      <button
+                        onClick={() => window.open('https://localhost:8181', '_blank')}
+                        className="font-mono text-blue-700 underline"
+                      >
+                        https://localhost:8181
+                      </button>
+                      {' '}— clique em "Avançado" e depois "Continuar assim mesmo" para aceitar o certificado.
+                    </span>
+                  </li>
+                  <li className="flex gap-1.5"><span className="font-bold shrink-0">3.</span>Volte aqui e clique em Conectar novamente.</li>
+                </ol>
+              </div>
+            )}
+            {status === 'disconnected' && !statusMsg && (
+              <div className="mt-2 text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
+                Certifique-se de que o QZ Tray está aberto na bandeja do sistema antes de conectar.
               </div>
             )}
           </div>

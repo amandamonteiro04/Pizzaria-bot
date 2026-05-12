@@ -77,8 +77,9 @@ function getQz(): QzTray | null {
 }
 
 function setupSecurity(qz: QzTray) {
-  qz.security.setCertificatePromise((_resolve, reject) => {
-    reject(new Error('unsigned'));
+  // Unsigned mode: resolve with empty string so QZ Tray prompts the user to allow
+  qz.security.setCertificatePromise((resolve) => {
+    resolve('');
   });
   qz.security.setSignatureAlgorithm('SHA512');
   qz.security.setSignaturePromise(() => (resolve) => {
@@ -112,7 +113,14 @@ class QzManager {
       setupSecurity(qz);
     } catch (_) {}
 
-    await qz.websocket.connect({ host: 'localhost', port: { secure: [8181, 8282], insecure: [8182, 8283] }, usingSecure: false });
+    // Must use secure WebSocket (WSS) when the page is served over HTTPS
+    // QZ Tray uses a self-signed certificate on port 8181 for WSS
+    const isHttps = typeof window !== 'undefined' && window.location.protocol === 'https:';
+    await qz.websocket.connect({
+      host: 'localhost',
+      port: { secure: [8181, 8282], insecure: [8182, 8283] },
+      usingSecure: isHttps,
+    });
     this._connected = true;
   }
 
