@@ -113,13 +113,16 @@ class QzManager {
       setupSecurity(qz);
     } catch (_) {}
 
-    // Must use secure WebSocket (WSS) when the page is served over HTTPS
-    // QZ Tray uses a self-signed certificate on port 8181 for WSS
-    const isHttps = typeof window !== 'undefined' && window.location.protocol === 'https:';
+    // Always connect via insecure WebSocket (ws://localhost:8182).
+    // Chrome and Firefox both exempt localhost from mixed-content restrictions,
+    // so ws://localhost works even when the page is served over HTTPS.
+    // This avoids TLS/certificate issues with QZ Tray's self-signed cert on port 8181.
+    // When connected with an unsigned cert (empty string), QZ Tray shows an
+    // authorization prompt in the SYSTEM TRAY (not the browser) — user must click Allow there.
     await qz.websocket.connect({
       host: 'localhost',
       port: { secure: [8181, 8282], insecure: [8182, 8283] },
-      usingSecure: isHttps,
+      usingSecure: false,
     });
     this._connected = true;
   }

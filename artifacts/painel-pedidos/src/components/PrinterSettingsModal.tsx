@@ -184,29 +184,22 @@ export function PrinterSettingsModal({ open, onClose, settings, onSettingsChange
             )}
             {status === 'error' && (
               <div className="mt-2 text-xs bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5 space-y-2">
-                <div className="font-semibold text-amber-800">Passos para conectar:</div>
+                <div className="font-semibold text-amber-800">Verifique os seguintes pontos:</div>
                 <ol className="space-y-1.5 text-amber-700 list-none">
-                  <li className="flex gap-1.5"><span className="font-bold shrink-0">1.</span>Verifique que o QZ Tray está aberto e rodando na bandeja do sistema.</li>
-                  <li className="flex gap-1.5">
-                    <span className="font-bold shrink-0">2.</span>
-                    <span>
-                      Abra uma nova aba e acesse{' '}
-                      <button
-                        onClick={() => window.open('https://localhost:8181', '_blank')}
-                        className="font-mono text-blue-700 underline"
-                      >
-                        https://localhost:8181
-                      </button>
-                      {' '}— clique em "Avançado" e depois "Continuar assim mesmo" para aceitar o certificado.
-                    </span>
-                  </li>
-                  <li className="flex gap-1.5"><span className="font-bold shrink-0">3.</span>Volte aqui e clique em Conectar novamente.</li>
+                  <li className="flex gap-1.5"><span className="font-bold shrink-0">1.</span>O QZ Tray está rodando? Procure o ícone <strong>QZ</strong> na bandeja do sistema (perto do relógio).</li>
+                  <li className="flex gap-1.5"><span className="font-bold shrink-0">2.</span>Após clicar Conectar, <strong>olhe a bandeja do sistema</strong> — o QZ Tray mostra uma notificação pedindo autorização. Clique em <strong>"Allow"</strong> (Permitir) lá.</li>
+                  <li className="flex gap-1.5"><span className="font-bold shrink-0">3.</span>Se o ícone do QZ Tray estiver na bandeja, clique com botão direito → <strong>Allow All Requests</strong> ou <strong>Site Manager</strong> → adicione este site.</li>
                 </ol>
+              </div>
+            )}
+            {status === 'connecting' && (
+              <div className="mt-2 text-xs bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
+                Aguarde... Se o QZ Tray mostrar um popup de autorização na bandeja do sistema (perto do relógio), clique em <strong>Allow</strong>.
               </div>
             )}
             {status === 'disconnected' && !statusMsg && (
               <div className="mt-2 text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
-                Certifique-se de que o QZ Tray está aberto na bandeja do sistema antes de conectar.
+                Certifique-se de que o QZ Tray está aberto e rodando na bandeja do sistema antes de conectar.
               </div>
             )}
           </div>
