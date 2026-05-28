@@ -122,7 +122,7 @@ class QzManager {
     await qz.websocket.connect({
       host: 'localhost',
       port: { secure: [8181, 8282], insecure: [8182, 8283] },
-      usingSecure: false,
+      usingSecure: true,
     });
     this._connected = true;
   }
